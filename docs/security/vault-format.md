@@ -88,7 +88,7 @@ Titles, categories, user names and notes must not contain control characters or 
 - A real format change gets a new `version`.
 - An older Pandora that does not know a field ignores it and **drops it on its next write**. Downgrading after using a feature can lose that data.
 - A `vault.json` with a `version` newer than this Pandora understands is refused and never repaired.
-- Pandora 0.7 and earlier used format 2, which kept the values in the OS keyring. This version does not read it (nor a pre-0.2 `metadata.json`): it stops without changing anything and explains how to carry the secrets over with `export --values` and `import --values`. See the [changelog](../../CHANGELOG.md).
+- Pandora 0.7 and earlier used format 2, which kept the values in the OS keyring. This version does not read it (nor a pre-0.2 `metadata.json`): it stops without changing anything and explains how to carry the secrets over with `export --values` and `import --values`. See [Upgrading from 0.7](../getting-started/installation.md#upgrading-from-07).
 
 ## Integrity and failure behaviour
 
