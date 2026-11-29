@@ -23,6 +23,8 @@ const (
 	// FileWrongPassword means the file is a vault the password does not open
 	// (a wrong password and a tampered key are indistinguishable).
 	FileWrongPassword
+	// FileOld means it was written by Pandora 0.7 or earlier (ErrOldVault).
+	FileOld
 )
 
 // FileReport describes one vault file.
@@ -98,6 +100,8 @@ func inspectBytes(raw []byte, password string) FileReport {
 	switch {
 	case errors.Is(err, errNewerVault):
 		return FileReport{Health: FileNewer, Err: err}
+	case errors.Is(err, ErrOldVault):
+		return FileReport{Health: FileOld, Err: err}
 	case err != nil:
 		return FileReport{Health: FileCorrupt, Err: err}
 	}
@@ -122,8 +126,7 @@ func inspectBytes(raw []byte, password string) FileReport {
 // by a different password, and not written by a newer version): a wrong
 // password never triggers a restore and a healthy vault is never replaced.
 // The damaged file is kept as vault.json.corrupt, and vault.json.bak is left
-// as it was. Changes made after the backup was taken are lost; values written
-// by those changes stay in the keyring unreferenced.
+// as it was. Changes made after the backup was taken are lost.
 func RestoreVaultBackup(password string) error {
 	release, err := lockVault()
 	if err != nil {

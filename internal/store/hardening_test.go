@@ -4,15 +4,12 @@ import (
 	"bytes"
 	"errors"
 	"os"
-	"strings"
 	"testing"
 	"time"
-
-	"github.com/zalando/go-keyring"
 )
 
-// damageVaultData flips one byte of vault.json's encrypted records, leaving
-// the file valid JSON so only the AEAD tag catches it.
+// damageVaultData flips one byte of vault.json's sealed manifest, leaving the
+// file valid JSON so only the AEAD tag catches it.
 func damageVaultData(t *testing.T) {
 	t.Helper()
 	p, _ := vaultPath()
@@ -20,7 +17,7 @@ func damageVaultData(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	vf.Data[30] ^= 1
+	vf.Manifest[30] ^= 1
 	out, err := marshalVault(vf)
 	if err != nil {
 		t.Fatal(err)
@@ -88,66 +85,6 @@ func TestRotateKeyReplacesTheShareIdentityAndKeepsPeers(t *testing.T) {
 	peersAfter, err := Peers()
 	if err != nil || len(peersAfter) != 1 || peersAfter[0] != peersBefore[0] {
 		t.Errorf("Peers after rotation = %v, %v; want %v", peersAfter, err, peersBefore)
-	}
-}
-
-func TestRotateKeyKeepsLeftoversUntilDoctorRemovesThem(t *testing.T) {
-	setup(t)
-	mustSave(t, "stuck", "", "x")
-	mustSave(t, "fine", "", "y")
-	stuck := idOf(t, "stuck")
-	dropOld = func(id string, n int) error {
-		if id == stuck {
-			return errors.New("keychain is busy")
-		}
-		return dropValue(id, n)
-	}
-	restore := func() { dropOld = dropValue }
-	t.Cleanup(restore)
-
-	_, err := RotateKey(testPassword, rotatedPassword)
-	var cleanup *PasswordCleanupError
-	if !errors.As(err, &cleanup) {
-		t.Fatalf("RotateKey = %v, want *PasswordCleanupError", err)
-	}
-	if n, err := PendingCleanup(); err != nil || n != 1 {
-		t.Fatalf("PendingCleanup = %d, %v; want 1", n, err)
-	}
-	if _, err := keyring.Get(ServiceName, stuck); err != nil {
-		t.Fatalf("the old entry should still be there: %v", err)
-	}
-
-	restore()
-	if left, err := DropPendingCleanup(); err != nil || left != 0 {
-		t.Fatalf("DropPendingCleanup = %d, %v; want 0, nil", left, err)
-	}
-	if _, err := keyring.Get(ServiceName, stuck); !errors.Is(err, keyring.ErrNotFound) {
-		t.Errorf("old entry after cleanup: %v, want ErrNotFound", err)
-	}
-	if n, err := PendingCleanup(); err != nil || n != 0 {
-		t.Errorf("PendingCleanup after cleanup = %d, %v; want 0", n, err)
-	}
-}
-
-func TestRotateKeyRemovesLeftoverChunksOfAMissingValue(t *testing.T) {
-	setup(t)
-	mustSave(t, "long", "", strings.Repeat("0123456789abcdef", 400))
-	recs, _ := loadRecords()
-	r := recs[recordIndex(recs, "long")]
-	if r.chunkCount() < 2 {
-		t.Fatal("fixture: the value must span several chunks")
-	}
-	if err := keyring.Delete(ServiceName, chunkAccount(r.ID, 0)); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := RotateKey(testPassword, rotatedPassword); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := keyring.Get(ServiceName, chunkAccount(r.ID, 1)); !errors.Is(err, keyring.ErrNotFound) {
-		t.Errorf("leftover chunk after rotation: %v, want ErrNotFound", err)
-	}
-	if _, err := GetSecretValue("long"); !IsValueMissing(err) {
-		t.Errorf("GetSecretValue = %v, want the value still reported as missing", err)
 	}
 }
 

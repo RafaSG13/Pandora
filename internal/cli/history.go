@@ -7,8 +7,6 @@ import (
 	"fmt"
 	"text/tabwriter"
 
-	"github.com/zalando/go-keyring"
-
 	"github.com/RafaSG13/Pandora/internal/store"
 )
 
@@ -35,8 +33,6 @@ func versionError(title string, err error) error {
 		return fmt.Errorf("secret %q not found", title)
 	case errors.Is(err, store.ErrNoSuchVersion):
 		return fmt.Errorf("%w (see 'pandora history %s')", err, title)
-	case errors.Is(err, keyring.ErrNotFound):
-		return fmt.Errorf("that value of %q is missing from the keyring ('pandora doctor' lists it)", title)
 	}
 	return err
 }

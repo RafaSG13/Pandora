@@ -21,7 +21,7 @@
 | `n`               | New secret                                             |
 | `e`               | Edit the selected secret                               |
 | `d`               | Delete the selected secret (asks for confirmation)     |
-| `r`               | Reload the list from disk and re-check the keyring     |
+| `r`               | Reload the list from disk                              |
 | `?`               | Show the full key list; on small terminals it scrolls (`↑/↓`, `PgUp/PgDn`, `Home/End`), `esc` / `?` / `q` closes it |
 | `L`               | Lock now: masks everything and asks for the master password |
 | `q` / `ctrl+c`    | Quit                                                   |

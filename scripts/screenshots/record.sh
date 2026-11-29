@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Regenerates assets/demo.gif, assets/demo-cli.gif and assets/screenshots/*.png from a throwaway
-# vault with an in-memory keyring. Never touches your real vault or keyring.
+# vault. Never touches your real vault.
 # Needs vhs (brew install vhs) and Go.
 set -euo pipefail
 cd "$(dirname "$0")/../.."

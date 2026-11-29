@@ -13,19 +13,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zalando/go-keyring"
-
 	"github.com/RafaSG13/Pandora/internal/store"
 )
 
 const testMaster = "correct horse battery"
 
-// isolate points the keyring at the in-memory mock and the config directory
-// at a temp dir, so tests never touch the real keychain or vault, and creates
-// an unlocked vault with testMaster as its password.
+// isolate points the config directory at a temp dir, so tests never touch the
+// real vault, and creates an unlocked vault with testMaster as its password.
 func isolate(t *testing.T) {
 	t.Helper()
-	keyring.MockInit()
 	dir := t.TempDir()
 	t.Setenv("HOME", dir)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, ".config"))
@@ -460,45 +456,6 @@ func TestUsageAndHelpExitCodes(t *testing.T) {
 	}
 	if code, _, _ := (harness{}).run(t, "list", "--nope"); code != 2 {
 		t.Errorf("bad flag: exit %d, want 2", code)
-	}
-}
-
-func TestDoctorDetectsAndFixesOrphan(t *testing.T) {
-	isolate(t)
-	mustSave(t, "healthy", "X", "v")
-	if err := store.RestoreSecrets([]store.Restore{{Meta: store.SecretMeta{Title: "orphan", Category: "X", Created: "2026-01-02"}}}); err != nil {
-		t.Fatal(err)
-	}
-
-	code, stdout, stderr := harness{}.run(t, "doctor")
-	if code != 1 || !strings.Contains(stdout, "orphan") || strings.Contains(stdout, "healthy\n") {
-		t.Errorf("report: code %d stdout %q stderr %q", code, stdout, stderr)
-	}
-	if !strings.Contains(stdout, "cannot be detected") {
-		t.Errorf("limitation not stated: %q", stdout)
-	}
-
-	if code, _, _ := (harness{}).run(t, "doctor", "--fix"); code != 1 {
-		t.Errorf("--fix without -y on non-TTY: exit %d, want refusal", code)
-	}
-	if code, _, _ := (harness{tty: true, stdin: "n\n"}).run(t, "doctor", "--fix"); code != 1 {
-		t.Errorf("--fix declined: exit %d", code)
-	}
-	if got := titlesOf(t); len(got) != 2 {
-		t.Fatalf("entries removed without confirmation: %v", got)
-	}
-
-	if code, _, e := (harness{}).run(t, "doctor", "--fix", "-y"); code != 0 {
-		t.Fatalf("--fix -y: %d %s", code, e)
-	}
-	if got := titlesOf(t); !reflect.DeepEqual(got, []string{"healthy"}) {
-		t.Errorf("after fix: %v", got)
-	}
-	if v, _ := store.GetSecretValue("healthy"); v != "v" {
-		t.Error("fix touched a healthy secret")
-	}
-	if code, stdout, _ := (harness{}).run(t, "doctor"); code != 0 || !strings.Contains(stdout, "OK") {
-		t.Errorf("second run: %d %q", code, stdout)
 	}
 }
 

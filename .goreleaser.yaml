@@ -49,7 +49,7 @@ brews:
         enabled: true
     directory: Formula
     homepage: https://github.com/RafaSG13/Pandora
-    description: Keyboard-driven terminal vault for secrets, backed by the OS keyring
+    description: Keyboard-driven terminal vault for secrets, kept in one encrypted file
     license: MIT
     skip_upload: '{{ if .Env.HOMEBREW_TAP_TOKEN }}false{{ else }}true{{ end }}'
     test: |

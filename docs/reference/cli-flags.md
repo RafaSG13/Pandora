@@ -24,7 +24,7 @@ Commands:
   import      Import a Pandora export, a dotenv file or a Bitwarden JSON export
   id          Print this vault's share key (give it to the machines that send you secrets)
   peer        Manage the vaults trusted to share secrets with this one (add, list, rm)
-  doctor      Check the vault files and the keyring values
+  doctor      Check vault.json and its backup
   passwd      Change the master password (--rotate-key also replaces the data key)
   gen         Generate random secrets (printed to stdout, not stored)
   config      Show the config file path or the effective settings
@@ -211,7 +211,7 @@ Usage: pandora peer add NAME KEY|KEYFILE [-y] | peer list [--json] | peer rm NAM
 ```text
 Usage: pandora doctor [--fix] [-y]
   -fix
-    	repair: restore a damaged vault.json from vault.json.bak, and remove metadata entries whose value is missing
+    	repair: restore a damaged vault.json from vault.json.bak
   -y	with --fix, repair without asking
   -yes
     	with --fix, repair without asking

@@ -16,7 +16,6 @@ import (
 
 	"filippo.io/age"
 	"filippo.io/age/armor"
-	"github.com/zalando/go-keyring"
 
 	"github.com/RafaSG13/Pandora/internal/store"
 )
@@ -93,24 +92,16 @@ func (a *app) cmdExport(args []string) error {
 		ValuesIncluded: withValues,
 		Secrets:        make([]exportSecret, 0, len(items)),
 	}
-	var missing []string
 	for _, m := range items {
 		s := exportSecret{SecretMeta: m}
 		if withValues {
 			v, err := store.GetSecretValue(m.Title)
-			switch {
-			case errors.Is(err, keyring.ErrNotFound):
-				missing = append(missing, m.Title)
-				continue
-			case err != nil:
-				return fmt.Errorf("reading %q from the keyring: %w", m.Title, err)
+			if err != nil {
+				return err
 			}
 			s.Value = &v
 		}
 		doc.Secrets = append(doc.Secrets, s)
-	}
-	if len(missing) > 0 {
-		return fmt.Errorf("no keyring value for: %s (run 'pandora doctor')", strings.Join(missing, ", "))
 	}
 
 	data, err := json.MarshalIndent(doc, "", "  ")
@@ -451,7 +442,7 @@ func (a *app) cmdImport(args []string) error {
 	}
 	fmt.Fprintf(a.out, "Imported %d, replaced %d, skipped %d (already exist).\n", imported, replaced, skipped)
 	if withoutValue > 0 {
-		fmt.Fprintf(a.out, "%d imported entries have no value; 'pandora doctor' lists them.\n", withoutValue)
+		fmt.Fprintf(a.out, "%d imported entries have no value yet; set one in the TUI (edit).\n", withoutValue)
 	}
 	if external && pos[0] != "-" {
 		fmt.Fprintf(a.err, "Note: %s holds your secrets in plain text; delete it once you have checked the import.\n", pos[0])

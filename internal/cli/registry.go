@@ -182,9 +182,9 @@ func commands() []command {
 			run:  (*app).cmdPeer,
 		},
 		{
-			name: "doctor", summary: "Check the vault files and the keyring values",
+			name: "doctor", summary: "Check vault.json and its backup",
 			flags: []flagSpec{
-				{names: []string{"fix"}, help: "repair: restore a damaged vault.json from its backup, remove entries whose value is missing"},
+				{names: []string{"fix"}, help: "repair: restore a damaged vault.json from its backup"},
 				yes("with --fix, repair without asking"),
 			},
 			run: (*app).cmdDoctor,

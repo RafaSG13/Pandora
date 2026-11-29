@@ -1,13 +1,13 @@
 # Cryptography
 
-This page lists every primitive Pandora uses, what each protects, and the parameters. All of it lives in `internal/store` (`vault.go`, `keyring.go`, `chunks.go`, `share.go`, `audit.go`). Pandora uses `golang.org/x/crypto` for Argon2id and XChaCha20-Poly1305, `filippo.io/age` for exports and shares, and the standard library's `crypto/rand`, `crypto/ed25519` and `crypto/sha256`. It implements no primitive itself.
+This page lists every primitive Pandora uses, what each protects, and the parameters. All of it lives in `internal/store` (`vault.go`, `share.go`, `audit.go`). Pandora uses `golang.org/x/crypto` for Argon2id and XChaCha20-Poly1305, `filippo.io/age` for exports and shares, and the standard library's `crypto/rand`, `crypto/ed25519` and `crypto/sha256`. It implements no primitive itself.
 
 ## Summary
 
 | Purpose | Primitive | Parameters |
 | ------- | --------- | ---------- |
 | Master password to wrapping key | **Argon2id** | time 3, memory 64 MiB, 4 threads, 16-byte random salt, 32-byte output |
-| Sealing the data key, the metadata, values, share identity and audit lines | **XChaCha20-Poly1305** | 32-byte key, 24-byte random nonce per seal, a distinct AAD per purpose |
+| Sealing the data key, each record (metadata and values), the manifest, share identity and audit lines | **XChaCha20-Poly1305** | 32-byte key, 24-byte random nonce per seal, a distinct AAD per purpose |
 | Randomness (data key, salt, nonces, record IDs, generated secrets) | `crypto/rand` | |
 | Passphrase backups (`export --values`) | **age** with a scrypt recipient | ASCII armor, passphrase of at least 10 characters |
 | Peer shares (`export --values --to`) | **age** hybrid recipient (ML-KEM-768 + X25519) plus **Ed25519** signature | See [Sharing](sharing.md) |
@@ -21,14 +21,13 @@ flowchart TD
     PW["Master password<br/>(at least 10 characters)"] -->|"Argon2id + salt"| WK["Wrapping key (32 B)"]
     WK -->|"seal / open, AAD pandora-v2-key"| WRAP["wrapped_key in vault.json"]
     WRAP --> DK["Data key (32 B, random)"]
-    DK -->|"AAD pandora-v2-meta"| META["Records: titles, categories, notes, dates"]
-    DK -->|"AAD pandora-v2-pending"| PEND["Old keyring entries a rotation still has to remove"]
+    DK -->|"AAD pandora-v3-record + ID"| REC["Records: values, history, titles, categories, notes, dates"]
+    DK -->|"AAD pandora-v3-manifest"| MAN["Manifest: SHA-256 of each sealed record"]
     DK -->|"AAD pandora-v2-sharing"| SHR["Share identity and peers"]
     DK -->|"AAD pandora-audit"| AUD["audit.log lines"]
-    DK -->|"AAD = record ID"| VAL["Values in the OS keyring"]
 ```
 
-The data key is random and independent of the password. It is generated once with `crypto/rand` when the vault is created, and it does not change when you change your master password. `pandora passwd --rotate-key` replaces it: a new key re-encrypts every value (under new keyring IDs, since the ID is the AAD), the records, the sharing data and the audit log. It also generates a **new share identity** (the peers are kept), so an old copy of the vault cannot open future shares or sign as you.
+The data key is random and independent of the password. It is generated once with `crypto/rand` when the vault is created, and it does not change when you change your master password. `pandora passwd --rotate-key` replaces it: a new key re-encrypts every record (values and history included), the manifest, the sharing data and the audit log. A plain password change only re-wraps the data key and leaves the records untouched. It also generates a **new share identity** (the peers are kept), so an old copy of the vault cannot open future shares or sign as you.
 
 ## Password stretching
 
@@ -42,30 +41,31 @@ The file is **untrusted input**. Before any derivation, Pandora requires `alg` t
 
 A wrong password is detected when the wrapped data key fails to authenticate. There is no separate password hash to attack.
 
-The minimum master password length is 10 characters (runes). The strength of the password, not the KDF, is the limit against an offline attacker who has a copy of `vault.json` and your keyring entries.
+The minimum master password length is 10 characters (runes). The strength of the password, not the KDF, is the limit against an offline attacker who has a copy of `vault.json`, which holds the values too.
 
 ## Authenticated encryption
 
-Every encrypted blob is `nonce(24) || ciphertext`, where the ciphertext is XChaCha20-Poly1305 with a fresh random nonce. 24-byte random nonces make accidental reuse practically impossible, which matters because Pandora re-encrypts the metadata on every write.
+Every encrypted blob is `nonce(24) || ciphertext`, where the ciphertext is XChaCha20-Poly1305 with a fresh random nonce. 24-byte random nonces make accidental reuse practically impossible, which matters because Pandora re-seals a record every time it changes.
 
 The **associated data** (AAD) binds a ciphertext to its purpose, so one cannot be substituted for another:
 
 | AAD | Protects |
 | --- | -------- |
 | `pandora-v2-key` | The wrapped data key |
-| `pandora-v2-meta` | The records array |
+| `pandora-v3-record`, a zero byte, then the record's 32-hex ID | One record: its value, history and metadata |
+| `pandora-v3-manifest` | The manifest of record hashes |
 | `pandora-v2-sharing` | The share identity and trusted peers |
-| `pandora-v2-pending` | The list of old keyring entries a key rotation could not remove yet |
 | `pandora-audit` | One audit-log line |
-| the record's 32-hex ID | One secret value (and each history version) |
 
-Binding the **ID** to a value stops an attacker with write access to the keyring from swapping ciphertexts between entries: moving the blob of `secret-a` under the ID of `secret-b` fails to decrypt.
+Binding the **ID** to a record stops an attacker with write access to `vault.json` from swapping ciphertexts between records: moving the sealed record of `secret-a` under the ID of `secret-b` fails to decrypt.
 
-## Values in the keyring
+## Records and manifest
 
-A value is stored as `pv2:` followed by `base64(nonce(24) || XChaCha20-Poly1305(dataKey, value, AAD = id))`. The OS keyrings limit one entry (about 2,560 bytes on Windows Credential Manager, about 4 KB per command on macOS), so the string is split into pieces of at most 2,000 characters, stored under accounts `<id>`, `<id>.1`, `<id>.2`, and so on. The AAD covers the whole concatenation, so reordered, truncated or foreign pieces fail to decrypt.
+A record is the JSON of one secret (value, history and metadata), padded with spaces to a multiple of 256 bytes and stored as `base64(nonce(24) || XChaCha20-Poly1305(dataKey, record, AAD))`. Padding hides the exact length of the value; only the number of 256-byte blocks shows. Values are text up to 32 KB.
 
-Record IDs are 32 lowercase hex characters from `crypto/rand`. They carry no information about the title. Replacing a value writes it under a **fresh** ID, so an old ciphertext is never overwritten in place.
+Record IDs are 32 lowercase hex characters from `crypto/rand`. They carry no information about the title and never change for a secret. Only a record whose content changed is re-sealed on save.
+
+The AEAD cannot tell whether a whole record was removed, duplicated or replaced by an older sealed copy. The manifest covers that: a sealed map of each record ID to the SHA-256 of its sealed record. On load the records must match it exactly, or the vault is reported corrupt. See [Vault format](vault-format.md).
 
 ## Backups: age with a passphrase
 
@@ -82,5 +82,5 @@ All random values come from `crypto/rand`. `pandora gen` and the form's `ctrl+g`
 ## What is **not** protected by these primitives
 
 - A secret in **memory** or on the **clipboard** while you use it. See the [threat model](threat-model.md).
-- **Metadata size and timing.** The ciphertext length reveals roughly how many secrets exist and how long their values are, and file modification times show when you changed the vault.
-- **Forward secrecy for the vault.** Anyone who later learns the master password can open any copy of `vault.json` they kept, and with a plain `passwd` that copy still unlocks the current keyring values. `--rotate-key` limits this to values that existed before the rotation.
+- **Metadata size and timing.** The file shows how many secrets exist and each record's size in 256-byte blocks; comparing copies shows which record changed, and file modification times show when.
+- **Forward secrecy for the vault.** Anyone who later learns the master password can open any copy of `vault.json` they kept, and with a plain `passwd` that copy still holds the current data key. `--rotate-key` limits this to the secrets that copy already contained.

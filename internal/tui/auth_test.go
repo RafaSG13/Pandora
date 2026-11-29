@@ -1,14 +1,11 @@
 package tui
 
 import (
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
-	"github.com/zalando/go-keyring"
 
 	"github.com/RafaSG13/Pandora/internal/store"
 )
@@ -120,52 +117,10 @@ func enterAndRun(t *testing.T, m tea.Model) tea.Model {
 	return m
 }
 
-func TestSetupMigratesLegacyStore(t *testing.T) {
-	keyring.MockInit()
-	dir := t.TempDir()
-	t.Setenv("HOME", dir)
-	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, ".config"))
-	t.Setenv("AppData", dir)
-	store.FastKDFForTests()
-	store.Lock()
-	t.Cleanup(store.Lock)
-
-	cfg, _ := os.UserConfigDir()
-	legacy := filepath.Join(cfg, "pandora", "metadata.json")
-	if err := os.MkdirAll(filepath.Dir(legacy), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(legacy, []byte(`[{"title":"one","category":"X","created":"2025-01-01"},{"title":"two","category":"X","created":"2025-01-02"}]`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := keyring.Set(store.ServiceName, "one", "old-value"); err != nil {
-		t.Fatal(err)
-	}
-
-	m, _ := New().Update(tea.WindowSizeMsg{Width: 100, Height: 30})
-	if out := m.View(); !strings.Contains(out, "Migrate 2 secrets to an encrypted vault") {
-		t.Fatalf("migration heading missing:\n%s", out)
-	}
-	m = typeBoth(m, "long enough password", "long enough password")
-	m = enterAndRun(t, m)
-
-	if m.(model).mode != modeBrowse || len(titles(m)) != 2 {
-		t.Fatalf("mode %v titles %v; want browse with both secrets", m.(model).mode, titles(m))
-	}
-	if v, err := store.GetSecretValue("one"); err != nil || v != "old-value" {
-		t.Errorf("migrated value = %q, %v", v, err)
-	}
-	if _, err := os.Stat(legacy); !os.IsNotExist(err) {
-		t.Errorf("metadata.json still present: %v", err)
-	}
-}
-
 func TestAuthScreensFitSmallTerminalsAndKeepWindowHeight(t *testing.T) {
 	for _, size := range [][2]int{{60, 18}, {80, 24}, {100, 30}} {
 		w, h := size[0], size[1]
 		setup := newModelFor(t, false, w, h)
-		migrating := setup.(model)
-		migrating.migrating, migrating.legacyN = true, 12
 		withErr := setup.(model)
 		withErr.unlockErr = "✗ Passwords do not match"
 		withErr.pwField = 1
@@ -173,7 +128,7 @@ func TestAuthScreensFitSmallTerminalsAndKeepWindowHeight(t *testing.T) {
 		locked := newModelFor(t, true, w, h).(model)
 		locked.lock()
 
-		for name, m := range map[string]model{"setup": setup.(model), "migrating": migrating, "setup error": withErr, "unlock": locked} {
+		for name, m := range map[string]model{"setup": setup.(model), "setup error": withErr, "unlock": locked} {
 			out := m.view()
 			if got := lipgloss.Height(out); got != h {
 				t.Errorf("%s %dx%d: view is %d lines, want %d\n%s", name, w, h, got, h, out)

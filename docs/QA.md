@@ -1,22 +1,20 @@
 # Release QA checklist
 
-Automated tests use an in-memory keyring and a stubbed clipboard, so they cannot catch problems with the **real** OS keyring, the real clipboard or real terminals. Run this checklist on at least macOS before every tagged release, and record the result in the release pull request (date, OS version, terminal, anything that failed).
+Automated tests use a stubbed clipboard, so they cannot catch problems with the real clipboard or real terminals. Run this checklist on at least macOS before every tagged release, and record the result in the release pull request (date, OS version, terminal, anything that failed).
 
-Use a throwaway test vault: start with a clean `HOME`-level config (move `~/Library/Application Support/pandora` / `~/.config/pandora` aside first) and delete the `pandora-cli` entries you created afterwards. **Never test with real secrets.**
+Use a throwaway test vault: start with a clean `HOME`-level config (move `~/Library/Application Support/pandora` / `~/.config/pandora` aside first). **Never test with real secrets.**
 
-## 1. Keyring (real backend)
+## 1. Vault
 
 | Check | Expect |
 | --- | --- |
-| First `pandora add` / `n` in the TUI | The OS may ask permission to use the keychain; after allowing it, the secret saves. |
-| Add, edit (change value), rename, delete in the TUI | Each works; the old keyring entry disappears after a rename or delete (check with Keychain Access / `secret-tool` / Credential Manager). |
-| Quit and restart | The list and values are still there; no secret is flagged `!`. |
+| Add, edit (change value), rename, delete in the TUI | Each works; `✓ Saved` after a save. |
+| Quit and restart | The list and values are still there. |
 | `pandora get NAME`, `pandora run -s NAME=VAR -- env` | Value printed / present only in the child's environment. |
 | `pandora export --values -o f`, then import into an empty vault | Round-trips; the file is not readable without the passphrase. |
-| Delete an entry in the OS keychain tool, restart Pandora | The secret is marked `!` in the list, and `pandora doctor` reports it. |
-| Locked keychain (macOS: lock the login keychain) | A clear error, no crash, no data loss. |
-| Linux without a running Secret Service (e.g. a bare SSH session) | The error screen / CLI message says the keyring is unavailable. |
-| First start on a profile with an older plain-text store (`metadata.json`) | Asks for a new master password, migrates, `metadata.json*` is gone, and `security dump-keychain` shows only 32-hex accounts under `pandora-cli`. |
+| Delete one record's line from `vault.json`, run `pandora list`, then `pandora doctor --fix` | `list` reports the vault as corrupt; `doctor --fix` restores `vault.json.bak` with its values and keeps `vault.json.corrupt`. |
+| Once, upgrading from 0.7: `pandora export --values -o f` with 0.7.0, then any command with 0.8.0 on the same config folder | 0.8.0 refuses with the "made by Pandora 0.7 or earlier" message and changes nothing. |
+| Then move `vault.json*`, `audit.log*`, `metadata.json` aside and `pandora import --values f` with 0.8.0 | A new vault is created; every value matches the 0.7 one (`pandora get`). |
 | Idle lock (`PANDORA_LOCK_MINUTES=1`) | Unlock screen with an empty list; a key press does not unlock; the master password does; a wrong password stays locked. |
 | `L` in the list | Unlock screen at once (no idle wait), empty list, any pending clipboard cleared. |
 | `PANDORA_MASTER_PASSWORD=… pandora get <title> \| cat` | Prints the value; the env warning is on stderr only. |
@@ -71,7 +69,7 @@ Paste this into the release PR and fill it in:
 
 ```
 QA vX.Y.Z — <date>
-- macOS <version>, <terminal>: keyring ✅/❌  clipboard ✅/❌  terminal ✅/❌  artefacts ✅/❌
+- macOS <version>, <terminal>: vault ✅/❌  clipboard ✅/❌  terminal ✅/❌  artefacts ✅/❌
 - Linux <distro>, <terminal>: …
 - Windows <version>, Windows Terminal: …
 - Not tested: …

@@ -2,7 +2,30 @@
 
 All notable changes are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [0.8.0] - 2026-11-29
+
+Secret values now live in the encrypted vault file instead of the OS keyring.
+
+**Upgrade note.** This version cannot read data from Pandora 0.7 or earlier and refuses it without changing anything. To keep your secrets:
+
+1. **Before upgrading**, with 0.7: `pandora export --values -o backup.age` (asks for the master password, then a passphrase twice). Check it with `pandora import --values --dry-run backup.age`.
+2. Upgrade (`brew upgrade pandora`).
+3. Move `vault.json`, `vault.json.bak`, `audit.log` (and `audit.log.1`) and `metadata.json`, those that exist, out of the config folder (`~/Library/Application Support/pandora` on macOS, `$XDG_CONFIG_HOME/pandora` or `~/.config/pandora` on Linux, `%AppData%\pandora` on Windows). `config.json` can stay.
+4. `pandora import --values backup.age`: choose a master password for the new vault, then enter the export passphrase.
+5. Delete `backup.age` securely once you have checked the import.
+
+Not carried over: value history; the share identity and trusted peers (`pandora id` shows a new key; add your peers again, and they must add you again); the old audit log (keep the moved file only if you want to read it with 0.7). The old keyring entries (service `pandora-cli`) are left untouched; delete them once the import is checked: on macOS in Keychain Access (search "pandora-cli"), on Linux with `secret-tool clear service pandora-cli`, on Windows in Credential Manager (entries starting with `pandora-cli`). To go back, Homebrew only keeps the latest formula: use the 0.7.0 archive from the GitHub release; the files you moved still work with it.
+
+### Changed
+- **Values are stored in the encrypted vault file, not the OS keyring.** No Keychain, Credential Manager or Secret Service is needed, so Pandora works headless (servers, containers, WSL, CI). Values and their history are sealed inside `vault.json`, and `vault.json.bak` is a complete backup. A copy of `vault.json` is only as safe as your master password.
+- Vault format 3: one encrypted record per secret plus an encrypted manifest, so a removed, added, duplicated or rolled-back record is detected and the vault is never overwritten.
+- `pandora doctor` checks that `vault.json` and `vault.json.bak` open with the master password; `--fix` restores a damaged or missing `vault.json` from the backup.
+- `list`, `export` and the interface's date sort order secrets by created date, then by the order they were added.
+- Importing an export without values creates the secrets with empty values; set them in the interface.
+
+### Removed
+- Data from Pandora 0.7 or earlier is no longer migrated; see the upgrade note.
+- The "value missing" (`!`) marker and doctor's missing-value checks: values can no longer go missing separately from the vault.
 
 ### Fixed
 - Release: the release notes and the build-provenance attestation are published even when the Homebrew formula step fails.

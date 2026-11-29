@@ -10,7 +10,6 @@ import (
 	"github.com/charmbracelet/bubbles/list"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
-	"github.com/zalando/go-keyring"
 
 	"github.com/RafaSG13/Pandora/internal/store"
 )
@@ -30,8 +29,8 @@ type scheduledClear struct {
 // clearScheduled records the detached clear helpers the app asked for.
 var clearScheduled []scheduledClear
 
-// newTestModel isolates keyring, config dir and clipboard, creates an
-// unlocked vault and returns a sized model.
+// newTestModel isolates the config dir (and so the vault) and the clipboard,
+// creates an unlocked vault and returns a sized model.
 func newTestModel(t *testing.T) tea.Model {
 	t.Helper()
 	return newModelFor(t, true, 100, 30)
@@ -41,7 +40,6 @@ func newTestModel(t *testing.T) tea.Model {
 // setup screen) and terminal size.
 func newModelFor(t *testing.T, createVault bool, w, h int) tea.Model {
 	t.Helper()
-	keyring.MockInit()
 	dir := t.TempDir()
 	t.Setenv("HOME", dir)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, ".config"))
@@ -180,8 +178,8 @@ func TestEditPrefillsAndEmptySecretKeepsValue(t *testing.T) {
 	if v, _ := store.GetSecretValue("renamed"); v != "keep-me" {
 		t.Errorf("value after rename = %q, want keep-me", v)
 	}
-	if _, err := store.GetSecretValue("a"); !errors.Is(err, keyring.ErrNotFound) {
-		t.Errorf("old entry still in keyring: %v", err)
+	if _, err := store.GetSecretValue("a"); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("old name still resolves: %v", err)
 	}
 }
 
@@ -211,8 +209,8 @@ func TestDeleteRequiresConfirmation(t *testing.T) {
 	if len(titles(m)) != 0 {
 		t.Errorf("titles = %v after confirmed delete", titles(m))
 	}
-	if _, err := store.GetSecretValue("a"); !errors.Is(err, keyring.ErrNotFound) {
-		t.Errorf("value still in keyring: %v", err)
+	if _, err := store.GetSecretValue("a"); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("secret still in the vault: %v", err)
 	}
 }
 

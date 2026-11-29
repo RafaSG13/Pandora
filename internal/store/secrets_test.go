@@ -4,19 +4,16 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"testing"
-
-	"github.com/zalando/go-keyring"
 )
 
 const testPassword = "correct horse battery"
 
-// setup isolates the keyring (in-memory mock) and the config directory and
-// leaves a fresh, unlocked vault.
+// setup isolates the config directory and leaves a fresh, unlocked vault.
 func setup(t *testing.T) {
 	t.Helper()
-	keyring.MockInit()
 	dir := t.TempDir()
 	t.Setenv("HOME", dir)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, ".config"))
@@ -36,18 +33,10 @@ func mustSave(t *testing.T, title, category, value string) {
 	}
 }
 
-// idOf returns the keyring account of the record titled title.
+// idOf returns the record ID of the secret titled title.
 func idOf(t *testing.T, title string) string {
 	t.Helper()
-	recs, err := loadRecords()
-	if err != nil {
-		t.Fatal(err)
-	}
-	i := recordIndex(recs, title)
-	if i < 0 {
-		t.Fatalf("no record titled %q", title)
-	}
-	return recs[i].ID
+	return recOf(t, title).ID
 }
 
 func titles(t *testing.T) []string {
@@ -83,7 +72,6 @@ func TestDelete(t *testing.T) {
 	setup(t)
 	mustSave(t, "a", "X", "one")
 	mustSave(t, "b", "X", "two")
-	id := idOf(t, "a")
 
 	if err := DeleteSecret("a"); err != nil {
 		t.Fatal(err)
@@ -91,27 +79,11 @@ func TestDelete(t *testing.T) {
 	if got := titles(t); len(got) != 1 || got[0] != "b" {
 		t.Errorf("titles = %v, want [b]", got)
 	}
-	if _, err := GetSecretValue("a"); !errors.Is(err, keyring.ErrNotFound) {
-		t.Errorf("GetSecretValue after delete: err = %v, want not found", err)
-	}
-	if _, err := keyring.Get(ServiceName, id); !errors.Is(err, keyring.ErrNotFound) {
-		t.Errorf("keyring value for a still present: err = %v", err)
+	if _, err := GetSecretValue("a"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("GetSecretValue after delete: err = %v, want ErrNotFound", err)
 	}
 	if err := DeleteSecret("a"); !errors.Is(err, ErrNotFound) {
 		t.Errorf("second delete err = %v, want ErrNotFound", err)
-	}
-}
-
-func TestDeleteWhenKeyringValueAlreadyGone(t *testing.T) {
-	setup(t)
-	mustSave(t, "a", "X", "one")
-	_ = keyring.Delete(ServiceName, idOf(t, "a"))
-
-	if err := DeleteSecret("a"); err != nil {
-		t.Fatalf("err = %v, want metadata cleanup to succeed", err)
-	}
-	if got := titles(t); len(got) != 0 {
-		t.Errorf("titles = %v, want empty", got)
 	}
 }
 
@@ -144,33 +116,26 @@ func TestUpdateNewValue(t *testing.T) {
 	}
 }
 
-func TestUpdateRenameKeepsSameKeyringEntry(t *testing.T) {
+func TestUpdateRenameKeepsTheRecord(t *testing.T) {
 	setup(t)
 	mustSave(t, "a", "X", "one")
 	mustSave(t, "z", "X", "last")
 	id := idOf(t, "a")
-	before, err := keyring.Get(ServiceName, id)
-	if err != nil {
-		t.Fatal(err)
-	}
 
 	if err := UpdateSecret("a", SecretMeta{Title: "b", Category: "X"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if got := titles(t); len(got) != 2 || got[0] != "b" || got[1] != "z" {
-		t.Errorf("titles = %v, want [b z] (position preserved)", got)
+	if got := titles(t); !reflect.DeepEqual(got, []string{"b", "z"}) {
+		t.Errorf("titles = %v, want [b z]", got)
 	}
 	if v, _ := GetSecretValue("b"); v != "one" {
 		t.Errorf("value under new name = %q, want one", v)
 	}
-	if _, err := GetSecretValue("a"); !errors.Is(err, keyring.ErrNotFound) {
+	if _, err := GetSecretValue("a"); !errors.Is(err, ErrNotFound) {
 		t.Errorf("old name still resolves: err = %v", err)
 	}
 	if idOf(t, "b") != id {
-		t.Error("rename changed the keyring account")
-	}
-	if after, _ := keyring.Get(ServiceName, id); after != before {
-		t.Error("rename rewrote the stored value")
+		t.Error("rename changed the record ID")
 	}
 }
 
@@ -187,6 +152,23 @@ func TestUpdateErrors(t *testing.T) {
 	}
 	if err := UpdateSecret("nope", SecretMeta{Title: "nope"}, nil); !errors.Is(err, ErrNotFound) {
 		t.Errorf("missing: err = %v, want ErrNotFound", err)
+	}
+}
+
+func TestSecretsAreListedByCreationDateThenInTheOrderAdded(t *testing.T) {
+	setup(t)
+	for _, m := range []SecretMeta{
+		{Title: "late", Created: "2026-03-01"},
+		{Title: "beta", Created: "2026-01-01"},
+		{Title: "Alpha", Created: "2026-01-01"},
+		{Title: "early", Created: "2025-12-31"},
+	} {
+		if err := SaveSecret(m, "v"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := titles(t); !reflect.DeepEqual(got, []string{"early", "beta", "Alpha", "late"}) {
+		t.Errorf("titles = %v", got)
 	}
 }
 
@@ -213,7 +195,7 @@ func TestLoadCollapsesDuplicateTitles(t *testing.T) {
 func TestCorruptVaultIsNotOverwritten(t *testing.T) {
 	setup(t)
 	file, _ := vaultPath()
-	if err := os.WriteFile(file, []byte("{not json"), 0600); err != nil {
+	if err := os.WriteFile(file, []byte("{not json"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -237,7 +219,7 @@ func TestVaultFileMode(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if st.Mode().Perm() != 0600 {
+	if st.Mode().Perm() != 0o600 {
 		t.Errorf("mode = %v, want 0600", st.Mode().Perm())
 	}
 }

@@ -200,7 +200,7 @@ func TestNoColorEmitsNoColourSequences(t *testing.T) {
 	}
 
 	for _, env := range []map[string]string{{"NO_COLOR": "1"}, {"TERM": "dumb"}} {
-		newTestModel(t) // isolates keyring and clipboard; restores colour state afterwards
+		newTestModel(t) // isolates the vault and clipboard; restores colour state afterwards
 		for k, v := range env {
 			t.Setenv(k, v)
 		}
@@ -226,7 +226,7 @@ func TestNoColorSelectedRowStaysDistinguishable(t *testing.T) {
 
 	var marked []string
 	for _, line := range strings.Split(ansi.Strip(m.(model).view()), "\n") {
-		if strings.Contains(line, g.marker+" "+g.dot) || strings.Contains(line, g.marker+" "+g.orphan) {
+		if strings.Contains(line, g.marker+" "+g.dot) {
 			marked = append(marked, line)
 		}
 	}
@@ -249,7 +249,7 @@ func TestNoColorExpiredAndSoonDifferByGlyphInCompactRows(t *testing.T) {
 	rows := map[string]string{}
 	for _, line := range strings.Split(ansi.Strip(m.(model).view()), "\n") {
 		for _, name := range []string{"soonie", "stale"} {
-			if strings.Contains(line, g.dot+" "+name) || strings.Contains(line, g.orphan+" "+name) {
+			if strings.Contains(line, g.dot+" "+name) {
 				rows[name] = line
 			}
 		}

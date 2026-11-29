@@ -56,16 +56,19 @@ func TestInspectVaultClassifiesEachFile(t *testing.T) {
 	if err := json.Unmarshal(good, &vf); err != nil {
 		t.Fatal(err)
 	}
-	vf.Data[len(vf.Data)-1] ^= 0xff
+	vf.Manifest[len(vf.Manifest)-1] ^= 0xff
 	tampered, _ := json.Marshal(vf)
 
-	vf.Data[len(vf.Data)-1] ^= 0xff
+	vf.Manifest[len(vf.Manifest)-1] ^= 0xff
 	vf.KDF.MemoryKiB = 1 << 30
 	hugeKDF, _ := json.Marshal(vf)
 
 	vf.KDF.MemoryKiB = defaultKDF.MemoryKiB
 	vf.Version = vaultVersion + 1
 	future, _ := json.Marshal(vf)
+
+	vf.Version = 2
+	older, _ := json.Marshal(vf)
 
 	vf.Version = 0
 	versionZero, _ := json.Marshal(vf)
@@ -84,6 +87,7 @@ func TestInspectVaultClassifiesEachFile(t *testing.T) {
 		{"changed data", tampered, FileCorrupt},
 		{"out-of-range KDF", hugeKDF, FileCorrupt},
 		{"newer version", future, FileNewer},
+		{"version 2 (Pandora 0.7)", older, FileOld},
 	}
 	for _, tc := range tests {
 		if tc.raw == nil {
@@ -169,7 +173,7 @@ func TestRestoreVaultBackupAlsoRepairsDamagedData(t *testing.T) {
 	if err := json.Unmarshal(readBytes(t, vault), &vf); err != nil {
 		t.Fatal(err)
 	}
-	vf.Data[0] ^= 0xff
+	vf.Manifest[0] ^= 0xff
 	bad, _ := json.Marshal(vf)
 	writeBytes(t, vault, bad)
 	if err := RestoreVaultBackup(testPassword); err != nil {

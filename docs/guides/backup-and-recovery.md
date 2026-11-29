@@ -10,5 +10,6 @@ The master password cannot be recovered, so a backup is the only way back from a
 
 If `pandora list` says the vault file is corrupt, run `pandora doctor`. When `vault.json.bak` opens with your master password, `pandora doctor --fix` puts it back; the damaged file is kept as `vault.json.corrupt`. The backup is the state before your last change, so that change is lost. A wrong password never restores anything, and with no usable backup only an export made with `pandora export --values` can bring your secrets back.
 
-!!! note "Doctor limitation"
-    `doctor` can only find vault entries without a value. The keyring API Pandora uses cannot list entries, so values that exist in the keyring without a vault entry cannot be detected.
+## Copying the vault file
+
+`vault.json` holds every secret, values and previous values included, and `vault.json.bak` holds the version before the last change, also complete. A copy of `vault.json` is therefore a full backup, usable together with your master password: put it back in the config folder to restore. A copy of the file can be opened by anyone who knows the master password at the time of the copy, so after a suspected leak change it with `pandora passwd --rotate-key`. `export --values` remains the portable backup, independent of the master password.

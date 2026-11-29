@@ -46,7 +46,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		nm.auditErr = nil
 	}
 	switch msg.(type) {
-	case tea.MouseMsg, tickMsg, spinner.TickMsg, orphanMsg:
+	case tea.MouseMsg, tickMsg, spinner.TickMsg:
 		nm.clampScroll(false) // the wheel scrolls independently of the selection
 	default:
 		nm.clampScroll(true)
@@ -92,20 +92,12 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.tick()
 
 	case spinner.TickMsg:
-		if !m.checking && !m.unlocking {
+		if !m.unlocking {
 			return m, nil
 		}
 		var cmd tea.Cmd
 		m.spinner, cmd = m.spinner.Update(msg)
 		return m, cmd
-
-	case orphanMsg:
-		if m.locked() {
-			return m, nil // the answer arrived after the vault was locked again
-		}
-		m.orphans, m.checking = msg.missing, false
-		m.list.SetDelegate(m.delegate())
-		return m, nil
 
 	case unlockedMsg:
 		return m.unlocked(msg)
@@ -177,7 +169,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, nil
 			}
 			m.notify(fmt.Sprintf("✓ Reloaded (%s)", count(m.total)), false)
-			return m, m.startOrphanCheck()
+			return m, nil
 		case "sort":
 			m.sort = m.sort.next()
 			if err := m.reload(""); err != nil {
@@ -308,7 +300,7 @@ func (m *model) reloadIfChangedElsewhere() tea.Cmd {
 		return nil
 	}
 	m.notify(fmt.Sprintf("✓ Reloaded — changed elsewhere (%s)", count(m.total)), false)
-	return m.startOrphanCheck()
+	return nil
 }
 
 // keyChangedMsg is shown on the unlock screen when the data key was rotated by
@@ -320,16 +312,6 @@ const keyChangedMsg = "Key changed elsewhere: unlock again"
 func (m *model) lockForKeyChange() {
 	m.lock()
 	m.unlockErr = keyChangedMsg
-}
-
-// startOrphanCheck begins the background check for entries whose keyring value
-// is missing; it returns nil when there is nothing to check.
-func (m *model) startOrphanCheck() tea.Cmd {
-	m.checking = m.total > 0
-	if !m.checking {
-		return nil
-	}
-	return tea.Batch(m.spinner.Tick, checkOrphans(m.titles()))
 }
 
 // wipeClipboard ends the pending copy: the deadline and the remembered hash
@@ -374,7 +356,6 @@ func (m *model) lock() {
 	store.Lock()
 	m.list.ResetFilter()
 	m.list.SetItems(nil)
-	m.orphans, m.checking = nil, false
 	m.total, m.expiring, m.loadErr = 0, 0, ""
 	m.viewTop, m.picker = 0, pickerState{}
 	m.categories, m.category, m.scroll = nil, "", 0
@@ -440,29 +421,17 @@ func (m *model) copyUsername(meta store.SecretMeta) {
 }
 
 // unlockedMsg reports the result of an unlock or first-run setup, which runs
-// off the UI thread because the key derivation takes a moment. warning is a
-// non-fatal problem after a successful migration.
+// off the UI thread because the key derivation takes a moment.
 type unlockedMsg struct {
-	err     error
-	warning string
+	err error
 }
 
-func unlockCmd(password string, setup, migrating bool) tea.Cmd {
+func unlockCmd(password string, setup bool) tea.Cmd {
 	return func() tea.Msg {
-		var err error
-		switch {
-		case !setup:
-			err = store.Unlock(password)
-		case migrating:
-			err = store.MigrateLegacy(password)
-		default:
-			err = store.Create(password)
+		if setup {
+			return unlockedMsg{err: store.Create(password)}
 		}
-		var cleanup *store.CleanupError
-		if errors.As(err, &cleanup) {
-			return unlockedMsg{warning: cleanup.Error()}
-		}
-		return unlockedMsg{err: err}
+		return unlockedMsg{err: store.Unlock(password)}
 	}
 }
 
@@ -527,7 +496,7 @@ func (m model) submitAuth() (tea.Model, tea.Cmd) {
 		}
 	}
 	m.unlocking, m.unlockErr = true, ""
-	return m, tea.Batch(m.spinner.Tick, unlockCmd(pw, setup, setup && m.migrating))
+	return m, tea.Batch(m.spinner.Tick, unlockCmd(pw, setup))
 }
 
 // resetPasswordFields empties both password inputs and returns to the first,
@@ -553,22 +522,15 @@ func (m model) unlocked(msg unlockedMsg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 	}
-	m.mode, m.migrating = modeBrowse, false
+	m.mode = modeBrowse
 	m.lastActive = m.nowOr()
 	if err := m.reload(""); err != nil {
 		m.notify(fmt.Sprintf("✗ Could not load secrets: %v", err), true)
-	}
-	if msg.warning != "" {
-		m.notify("✗ Migrated, but "+msg.warning, true)
-	} else if m.cfgWarn != "" && m.loadErr == "" {
+	} else if m.cfgWarn != "" {
 		m.notify(m.cfgWarn, true)
 	}
 	m.cfgWarn = ""
-	m.checking = m.total > 0
-	if !m.checking {
-		return m, nil
-	}
-	return m, tea.Batch(m.spinner.Tick, checkOrphans(m.titles()))
+	return m, nil
 }
 
 // updateHelp handles keys in the help overlay. When the overlay does not fit
@@ -853,12 +815,11 @@ func (m model) saveForm() (tea.Model, tea.Cmd) {
 	}
 
 	m.mode = modeBrowse
-	delete(m.orphans, name) // a stored value means it is no longer an orphan
 	if err := m.reload(name); err != nil {
 		m.notify(fmt.Sprintf("✗ Saved, but could not reload: %v", err), true)
 		return m, nil
 	}
-	m.notify("✓ Saved to OS keyring", false)
+	m.notify("✓ Saved", false)
 	if !adding {
 		m.statusMsg = "✓ Updated"
 	}

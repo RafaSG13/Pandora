@@ -15,7 +15,7 @@ type glyphSet struct {
 	ascii bool
 
 	dot, mask, ellipsis, rule, sep string // list dot, masked-value char, "…", "─", "·"
-	lock, unlock, clock, orphan    string
+	lock, unlock, clock            string
 	marker, logo                   string // focused-field bar, header logo
 	barFull, barEmpty              string // countdown bars
 	thumb, track                   string // list scrollbar
@@ -43,7 +43,7 @@ func newGlyphs(ascii bool) glyphSet {
 		return glyphSet{
 			ascii: true,
 			dot:   "*", mask: "*", ellipsis: "...", rule: "-", sep: "-",
-			lock: "[x]", unlock: "[ ]", clock: "~", orphan: "!",
+			lock: "[x]", unlock: "[ ]", clock: "~",
 			marker: ">", logo: "#",
 			barFull: "#", barEmpty: "-",
 			thumb: "#", track: "|",
@@ -56,7 +56,7 @@ func newGlyphs(ascii bool) glyphSet {
 	}
 	return glyphSet{
 		dot: "●", mask: "•", ellipsis: "…", rule: "─", sep: "·",
-		lock: "🔒", unlock: "🔓", clock: "◷", orphan: "!",
+		lock: "🔒", unlock: "🔓", clock: "◷",
 		marker: "▌", logo: "◆",
 		barFull: "█", barEmpty: "░",
 		thumb: "┃", track: "┆",

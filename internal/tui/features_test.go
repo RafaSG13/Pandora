@@ -10,7 +10,6 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
-	"github.com/zalando/go-keyring"
 
 	"github.com/RafaSG13/Pandora/internal/config"
 	"github.com/RafaSG13/Pandora/internal/gen"
@@ -505,29 +504,6 @@ func TestErrorStateWhenVaultIsCorrupt(t *testing.T) {
 	}
 	if strings.Contains(out, "Welcome to Pandora") {
 		t.Error("corrupt vault shown as a fresh install")
-	}
-}
-
-func TestOrphanDetectionMarksRowAndDetail(t *testing.T) {
-	m := add(newTestModel(t), "a", "X", "v")
-	m = add(m, "b", "X", "v")
-	keyring.MockInit() // every value is gone ...
-	bv := "v"
-	if err := store.UpdateSecret("b", store.SecretMeta{Title: "b", Category: "X"}, &bv); err != nil { // ... then b gets its back
-		t.Fatal(err)
-	}
-
-	msg := checkOrphans([]string{"a", "b"})()
-	om, ok := msg.(orphanMsg)
-	if !ok || !om.missing["a"] || om.missing["b"] {
-		t.Fatalf("checkOrphans = %#v, want only a missing", msg)
-	}
-
-	m, _ = m.Update(msg)
-	m = press(m, "k") // select a
-	out := m.View()
-	if !strings.Contains(out, g.orphan+" a") || !strings.Contains(out, "Value missing from the keyring") {
-		t.Errorf("orphan not flagged in list and detail:\n%s", out)
 	}
 }
 

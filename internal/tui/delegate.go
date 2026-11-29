@@ -19,7 +19,6 @@ import (
 // Height and Spacing must stay in sync with roomyRows / compactRows (model.go).
 type rowDelegate struct {
 	compact  bool
-	orphans  map[string]bool // titles whose keyring value is missing
 	now      func() time.Time
 	soonDays int // expiry_warn_days
 }
@@ -75,9 +74,6 @@ func (d rowDelegate) Render(w io.Writer, m list.Model, index int, it list.Item) 
 	}
 
 	dot := base.Foreground(catColor).Render(g.dot + " ")
-	if d.orphans[i.meta.Title] {
-		dot = base.Bold(true).Foreground(danger).Render(g.orphan + " ")
-	}
 	indent := base.Render(strings.Repeat(" ", gutter))
 	if selected && noColor {
 		// Without colour the highlight is invisible, so mark the row instead.

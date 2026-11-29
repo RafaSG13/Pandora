@@ -89,9 +89,6 @@ func TestDetailCardFitsItsPaneWhateverTheSecretHolds(t *testing.T) {
 
 	fitsWindow(t, "masked", m)
 	fitsWindow(t, "revealed", press(m, "v"))
-	orphan := m.(model)
-	orphan.orphans = map[string]bool{longTitle: true}
-	fitsWindow(t, "missing value", orphan)
 
 	small, _ := press(m, "v").Update(tea.WindowSizeMsg{Width: 60, Height: 18})
 	if out := small.View(); !strings.Contains(out, "v2") {
@@ -262,9 +259,6 @@ func TestEveryModeFitsTheWindow(t *testing.T) {
 	fitsWindow(t, "picker with many entries", press(seedCategories(t, 30), "f"))
 
 	fitsWindow(t, "setup", newModelFor(t, false, 100, 30))
-	migrating := newModelFor(t, false, 100, 30).(model)
-	migrating.migrating, migrating.legacyN = true, 12
-	fitsWindow(t, "migration", migrating)
 	locked := newModelFor(t, true, 100, 30).(model)
 	locked.lock()
 	fitsWindow(t, "unlock", locked)

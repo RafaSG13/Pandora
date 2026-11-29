@@ -11,8 +11,6 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/zalando/go-keyring"
-
 	"github.com/RafaSG13/Pandora/internal/store"
 	"github.com/RafaSG13/Pandora/internal/termsafe"
 )
@@ -153,10 +151,10 @@ func (a *app) cmdGet(args []string) error {
 	return err
 }
 
-// secretValue reads a value from the keyring with a friendly not-found error.
+// secretValue reads a value with a friendly not-found error.
 func secretValue(title string) (string, error) {
 	v, err := store.GetSecretValue(title)
-	if errors.Is(err, keyring.ErrNotFound) {
+	if errors.Is(err, store.ErrNotFound) {
 		return "", fmt.Errorf("secret %q not found", title)
 	}
 	return v, err
