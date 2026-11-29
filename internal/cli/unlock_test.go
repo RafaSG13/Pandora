@@ -7,8 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/zalando/go-keyring"
-
 	"github.com/RafaSG13/Pandora/internal/store"
 )
 
@@ -72,7 +70,6 @@ func TestTerminalPromptRetriesThenGivesUp(t *testing.T) {
 }
 
 func TestFirstRunCreatesVaultOnTerminalOnly(t *testing.T) {
-	keyring.MockInit()
 	dir := t.TempDir()
 	t.Setenv("HOME", dir)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, ".config"))
@@ -102,38 +99,23 @@ func TestFirstRunCreatesVaultOnTerminalOnly(t *testing.T) {
 	}
 }
 
-func TestFirstRunMigratesLegacyStore(t *testing.T) {
-	keyring.MockInit()
-	dir := t.TempDir()
-	t.Setenv("HOME", dir)
-	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, ".config"))
-	t.Setenv("AppData", dir)
-	store.FastKDFForTests()
-	t.Cleanup(store.Lock)
-
+func TestDataFromPandora07IsRefusedWithTheWayAcross(t *testing.T) {
+	isolate(t)
 	cfg, _ := os.UserConfigDir()
-	legacy := filepath.Join(cfg, "pandora", "metadata.json")
-	if err := os.MkdirAll(filepath.Dir(legacy), 0o700); err != nil {
+	vault := filepath.Join(cfg, "pandora", "vault.json")
+	v2 := []byte(`{"version":2,"kdf":{"alg":"argon2id","salt":"AAAAAAAAAAAAAAAAAAAAAA==","time":1,"memory_kib":8,"threads":1},"wrapped_key":"AA==","data":"AA=="}`)
+	if err := os.WriteFile(vault, v2, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(legacy, []byte(`[{"title":"github","category":"Tokens","created":"2025-01-01"}]`), 0o600); err != nil {
-		t.Fatal(err)
+	for _, args := range [][]string{{"list"}, {"doctor"}, {"import", "x.json", "--values"}} {
+		h := harness{noMaster: true, tty: true}
+		code, stdout, stderr := h.run(t, args...)
+		if code != 1 || stdout != "" || !strings.Contains(stderr, "Pandora 0.7") || !strings.Contains(stderr, "export --values") {
+			t.Errorf("%v: exit %d, stdout %q, stderr %q", args, code, stdout, stderr)
+		}
 	}
-	if err := keyring.Set(store.ServiceName, "github", "old-value"); err != nil {
-		t.Fatal(err)
-	}
-
-	pw := "migrated password"
-	code, _, stderr := harness{noMaster: true, tty: true, hidden: []string{pw, pw}}.run(t, "list")
-	if code != 0 || !strings.Contains(stderr, "Migrated 1 secrets") {
-		t.Fatalf("exit %d, stderr %q", code, stderr)
-	}
-	code, stdout, _ := harness{env: map[string]string{masterEnv: pw}}.run(t, "get", "github")
-	if code != 0 || stdout != "old-value\n" {
-		t.Errorf("get after migration = %d %q", code, stdout)
-	}
-	if _, err := os.Stat(legacy); !os.IsNotExist(err) {
-		t.Errorf("metadata.json still present: %v", err)
+	if got, _ := os.ReadFile(vault); !reflect.DeepEqual(got, v2) {
+		t.Error("the old vault was modified")
 	}
 }
 

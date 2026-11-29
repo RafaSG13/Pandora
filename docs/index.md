@@ -12,7 +12,7 @@ hide:
 
 # A terminal vault for developer secrets, with no cloud attached.
 
-Pandora keeps API keys, tokens, passwords and private keys encrypted behind a master password, with the values stored in your operating system's keyring. A fast terminal interface and a scriptable command line. One static binary, no account, no network, no telemetry.
+Pandora keeps API keys, tokens, passwords and private keys in one encrypted vault file behind a master password. A fast terminal interface and a scriptable command line. One static binary, no account, no network, no telemetry.
 
 <a class="pd-btn fill" href="getting-started/installation/">Install</a>
 <a class="pd-btn line" href="security/threat-model/">Read the threat model</a>
@@ -24,7 +24,7 @@ Pandora keeps API keys, tokens, passwords and private keys encrypted behind a ma
 <div class="pd-grid" markdown>
 <div class="pd-card" style="--c: var(--pd-purple)" markdown>
 ### Encrypted and local
-Names, notes and values are encrypted with Argon2id and XChaCha20-Poly1305. Values also live in the OS keyring under random IDs, so even the keychain shows nothing readable.
+Names, notes and values are encrypted with Argon2id and XChaCha20-Poly1305, each secret sealed on its own in one vault file on your computer.
 </div>
 <div class="pd-card" style="--c: var(--pd-gold)" markdown>
 ### Built for the shell

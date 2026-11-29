@@ -4,8 +4,6 @@ import (
 	"errors"
 	"strings"
 	"time"
-
-	"github.com/zalando/go-keyring"
 )
 
 // DateLayout is the format of every date in the metadata file.
@@ -37,7 +35,3 @@ func (m SecretMeta) DaysUntilExpiry(now time.Time) (days int, ok bool) {
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.Local)
 	return int(exp.Sub(today).Hours() / 24), true
 }
-
-// IsValueMissing reports whether err means the secret's value is not in the
-// keyring (as opposed to the keyring being unreachable).
-func IsValueMissing(err error) bool { return errors.Is(err, keyring.ErrNotFound) }

@@ -6,22 +6,21 @@
 flowchart TD
     PW["Master password"] -->|"Argon2id (64 MiB, 3 passes)"| WK["Wrapping key"]
     WK -->|unwraps| DK["Random data key"]
-    DK -->|"XChaCha20-Poly1305"| VAULT[("vault.json<br/>names, categories, notes, dates")]
-    DK -->|"encrypts each value"| KR[("OS keyring<br/>service pandora-cli<br/>account = random 32-hex ID")]
+    DK -->|"XChaCha20-Poly1305, one sealed record per secret"| VAULT[("vault.json<br/>values, names, categories, notes, dates")]
     VAULT -. "copy before every write" .-> BAK[("vault.json.bak")]
 ```
 
 | Data | Where |
 | ---- | ----- |
-| Secret **values** | The OS keyring, service `pandora-cli`, account = a random 32-hex ID. The stored value is itself encrypted with the data key. Values over about 1.5 KB are split across several entries (`<id>`, `<id>.1`, …) to stay under OS limits. |
-| **Names**, categories, user names, notes, tags, dates | `vault.json` in the user config directory, encrypted with the data key. The previous version is kept as `vault.json.bak`, also ciphertext. |
+| Secret **values** and previous values | `vault.json` in the user config directory, inside each secret's record, encrypted with the data key. Values are text up to 32 KB. |
+| **Names**, categories, user names, notes, tags, dates | The same records in `vault.json`. The previous version of the file is kept as `vault.json.bak`, also ciphertext and complete. |
 | **Share identity** and trusted peers | Inside `vault.json`, encrypted (see [Sharing](../security/sharing.md)). |
 | **Audit log** (optional) | `audit.log`, one encrypted line per action (see [History and audit log](../guides/history-and-audit.md)). |
 | **Settings** | `config.json` next to the vault. Plain text, never contains secrets. |
 
 The user config directory is `~/Library/Application Support` on macOS, `$XDG_CONFIG_HOME` or `~/.config` on Linux and `%AppData%` on Windows.
 
-Because the values are encrypted before they reach the keyring, OS tools show only opaque entries. On macOS, `security find-generic-password -s pandora-cli -w` prints ciphertext, and neither `security dump-keychain` nor the config directory reveals your titles.
+Nothing is stored anywhere else on the system. The vault file is pretty-printed JSON with one sealed record per line; without the master password it shows only the number of secrets and each record's size, rounded up to 256 bytes. A sealed manifest lists every record, so a record deleted, added, swapped or replaced by an older copy makes the vault fail to open instead of silently changing.
 
 ## Two keys, one password
 
@@ -31,7 +30,7 @@ Pandora never encrypts your data directly with the master password.
 2. The master password is stretched with **Argon2id** into a **wrapping key**, which seals the data key. The sealed data key is stored in `vault.json` as `wrapped_key`.
 3. The data key encrypts the metadata, every value, the share identity and the audit log.
 
-Changing the master password (`pandora passwd`) only re-wraps the data key, so no value in the keyring needs to be rewritten (`--rotate-key` also replaces the key). The trade-off is described under [known limitations](../security/threat-model.md#known-limitations).
+Changing the master password (`pandora passwd`) only re-wraps the data key, so no record needs to be rewritten (`--rotate-key` also replaces the key and re-seals every record). The trade-off is described under [known limitations](../security/threat-model.md#known-limitations).
 
 ## The session
 
@@ -43,11 +42,10 @@ Changing the master password (`pandora passwd`) only re-wraps the data key, so n
 flowchart TD
     main["cmd/pandora"] -->|no arguments| tui["internal/tui<br/>terminal interface"]
     main -->|subcommand| cli["internal/cli<br/>scripts and CI"]
-    tui --> store["internal/store<br/>vault, keyring, sharing"]
+    tui --> store["internal/store<br/>vault, sharing"]
     cli --> store
     tui --> config["internal/config"]
     cli --> config
-    store --> KR[("OS keyring")]
     store --> VF[("vault.json")]
 ```
 
@@ -55,10 +53,9 @@ The interface and the command line talk to the storage layer only, and always by
 
 ## Write ordering
 
-Every write is ordered so that a failure cannot lose a value:
+Every write is ordered so that a failure cannot lose data:
 
-- A new value is written to the keyring **first**, under a fresh ID, and only then does the vault point at it. If the vault write fails, what was just stored is removed again.
-- When a value is replaced, the old keyring entries are removed only **after** the vault points at the new ones.
+- Every write loads and decrypts the vault first and aborts on error, so a corrupt or tampered vault is never overwritten.
+- Only the records that changed are sealed again, plus the manifest.
 - Vault writes go through a temporary file in the same directory and an atomic rename, after copying the previous contents to `vault.json.bak`.
-- Every mutating operation decrypts the vault first and aborts on error, so a corrupt or tampered vault is never overwritten.
 - Writers hold an exclusive OS file lock (`vault.lock`), so two Pandora processes serialise instead of overwriting each other.

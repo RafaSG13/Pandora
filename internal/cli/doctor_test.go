@@ -55,7 +55,7 @@ func TestDoctorReportsHealthyVaultFiles(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit %d, stderr %q", code, stderr)
 	}
-	for _, want := range []string{"vault.json: OK (2 secrets", "vault.json.bak: OK (1 secrets", "OK: every entry has a value"} {
+	for _, want := range []string{"vault.json: OK (2 secrets", "vault.json.bak: OK (1 secrets", "OK: the vault opens and holds 2 secrets"} {
 		if !strings.Contains(stdout, want) {
 			t.Errorf("stdout lacks %q:\n%s", want, stdout)
 		}
@@ -102,9 +102,8 @@ func TestDoctorFindsDamagedVaultAndOnlyFixRestoresIt(t *testing.T) {
 	if fileText(t, vault) != bak || fileText(t, backup) != bak || fileText(t, vault+".corrupt") != damaged {
 		t.Error("files after the restore are not: vault = bak, bak unchanged, damaged kept as .corrupt")
 	}
-	// "new" was written after the backup: its value is still in the keyring
-	// but nothing points to it, so the vault is healthy and lists only "old".
-	if code != 0 || !strings.Contains(stdout, "Checked 1 metadata entries") {
+	// "new" was written after the backup, so the restored vault lists only "old".
+	if code != 0 || !strings.Contains(stdout, "holds 1 secrets") {
 		t.Errorf("exit %d, stdout:\n%s", code, stdout)
 	}
 	if got, _ := store.LoadMetadata(); len(got) != 1 || got[0].Title != "old" {
@@ -189,7 +188,7 @@ func TestDoctorLeavesAVaultFromANewerVersionAlone(t *testing.T) {
 	mustSave(t, "a", "c", "v")
 	mustSave(t, "b", "c", "v")
 	vault, _ := vaultFiles(t)
-	newer := strings.Replace(fileText(t, vault), `"version": 2`, `"version": 3`, 1)
+	newer := strings.Replace(fileText(t, vault), `"version": 3`, `"version": 4`, 1)
 	if newer == fileText(t, vault) {
 		t.Fatal("test could not bump the version")
 	}
@@ -202,15 +201,13 @@ func TestDoctorLeavesAVaultFromANewerVersionAlone(t *testing.T) {
 	}
 }
 
-// After a restore the backup may point at values the last change replaced.
-// They must be listed, and not deleted in the same run even with -y.
-func TestDoctorAfterRestoreDoesNotDeleteEntriesWithoutValue(t *testing.T) {
+// The backup carries the values with the metadata: a restore brings back the
+// value the secret had when the backup was written.
+func TestDoctorRestoreBringsBackTheBackedUpValue(t *testing.T) {
 	isolate(t)
-	mustSave(t, "doomed", "c", "first")
-	// The update stores the value under a new keyring entry and removes the
-	// old one, so the backup (which still has the old entry) points at nothing.
+	mustSave(t, "k", "c", "first")
 	second := "second"
-	if err := store.UpdateSecret("doomed", store.SecretMeta{Title: "doomed", Category: "c", Created: "2026-01-02"}, &second); err != nil {
+	if err := store.UpdateSecret("k", store.SecretMeta{Title: "k", Category: "c", Created: "2026-01-02"}, &second); err != nil {
 		t.Fatal(err)
 	}
 	vault, _ := vaultFiles(t)
@@ -219,15 +216,11 @@ func TestDoctorAfterRestoreDoesNotDeleteEntriesWithoutValue(t *testing.T) {
 	}
 
 	code, stdout, stderr := harness{}.run(t, "doctor", "--fix", "-y")
-	if code != 1 || !strings.Contains(stdout, "Restored") || !strings.Contains(stdout, "1 entries have no value") || !strings.Contains(stderr, "review") {
+	if code != 0 || !strings.Contains(stdout, "Restored") {
 		t.Fatalf("exit %d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
 	}
-	if got, _ := store.LoadMetadata(); len(got) != 1 {
-		t.Fatalf("an entry was removed in the same run: %+v", got)
-	}
-	// A second, explicit run removes it.
-	if code, stdout, _ := (harness{}).run(t, "doctor", "--fix", "-y"); code != 0 || !strings.Contains(stdout, "Removed 1") {
-		t.Errorf("second run: exit %d, stdout %q", code, stdout)
+	if code, out, _ := (harness{}).run(t, "get", "k"); code != 0 || out != "first\n" {
+		t.Errorf("get k = %d %q, want the backed-up value", code, out)
 	}
 }
 

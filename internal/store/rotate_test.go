@@ -7,18 +7,16 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/zalando/go-keyring"
 )
 
 const rotatedPassword = "another long password"
 
-// rotationFixture creates secrets that exercise every kind of keyring entry: a
-// short value, one spanning several chunks, and one with a history version.
+// rotationFixture creates a short value, a long one and one with a history
+// version.
 func rotationFixture(t *testing.T) (values map[string]string) {
 	t.Helper()
 	setupHistory(t, 2)
-	long := strings.Repeat("0123456789abcdef", 400) // 6400 chars sealed: several chunks
+	long := strings.Repeat("0123456789abcdef", 400)
 	values = map[string]string{"short": "s3cret", "long": long, "hist": "new-value"}
 	mustSave(t, "short", "", values["short"])
 	mustSave(t, "long", "", values["long"])
@@ -32,17 +30,6 @@ func rotationFixture(t *testing.T) (values map[string]string) {
 
 func TestRotateKeyKeepsValuesAndLocksOutTheOldKey(t *testing.T) {
 	values := rotationFixture(t)
-	recs, _ := loadRecords()
-	if recs[recordIndex(recs, "long")].chunkCount() < 2 {
-		t.Fatal("fixture: the long value must span several chunks")
-	}
-	var oldIDs []storedValue
-	for _, r := range recs {
-		oldIDs = append(oldIDs, storedValue{r.ID, r.chunkCount()})
-		for _, v := range r.History {
-			oldIDs = append(oldIDs, v.stored())
-		}
-	}
 	oldVault := readVaultBytes(t)
 
 	if _, err := RotateKey(testPassword, rotatedPassword); err != nil {
@@ -57,13 +44,6 @@ func TestRotateKeyKeepsValuesAndLocksOutTheOldKey(t *testing.T) {
 	if got, err := GetVersion("hist", 1); err != nil || got != "old-value" {
 		t.Errorf("GetVersion = %q, %v; want the previous value", got, err)
 	}
-	for _, s := range oldIDs {
-		for k := range s.n {
-			if _, err := keyring.Get(ServiceName, chunkAccount(s.id, k)); !errors.Is(err, keyring.ErrNotFound) {
-				t.Errorf("old entry %s still in the keyring: %v", chunkAccount(s.id, k), err)
-			}
-		}
-	}
 	if cur := readVaultBytes(t); !bytes.Equal(cur, mustRead(t, backupPath(t))) {
 		t.Error("vault.json.bak does not equal the new vault.json")
 	}
@@ -77,23 +57,22 @@ func TestRotateKeyKeepsValuesAndLocksOutTheOldKey(t *testing.T) {
 	}
 
 	// The core property: the old password plus a pre-rotation copy of
-	// vault.json yields a key that no longer opens any current value.
-	vf, err := parseVault(oldVault)
+	// vault.json yields a key that no longer opens any current record.
+	old, err := parseVault(oldVault)
 	if err != nil {
 		t.Fatal(err)
 	}
-	oldKey, err := vf.unwrap(testPassword)
+	oldKey, err := old.unwrap(testPassword)
 	if err != nil {
 		t.Fatal(err)
 	}
-	recs, _ = loadRecords()
-	for _, r := range recs {
-		sealed, err := readSealed(r.ID, r.chunkCount())
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := openValueWith(oldKey, r.ID, sealed); err == nil {
-			t.Errorf("%q still opens with the pre-rotation data key", r.Title)
+	cur := readVaultFile(t)
+	if _, err := cur.records(oldKey); err == nil {
+		t.Error("the current vault opens with the pre-rotation data key")
+	}
+	for id, blob := range cur.Records {
+		if _, err := open(oldKey, blob, aadRecord(id)); err == nil {
+			t.Errorf("record %s still opens with the pre-rotation data key", id)
 		}
 	}
 }
@@ -131,17 +110,16 @@ func TestRotateKeyKeepsTheAuditLogReadable(t *testing.T) {
 	}
 }
 
-func TestRotateKeyAbortsOnACorruptValueAndChangesNothing(t *testing.T) {
+func TestRotateKeyRefusesADamagedVaultAndChangesNothing(t *testing.T) {
 	setup(t)
 	mustSave(t, "good", "", "fine")
 	mustSave(t, "bad", "", "doomed")
-	if err := keyring.Set(ServiceName, idOf(t, "bad"), "pv2:AAAA"); err != nil {
-		t.Fatal(err)
-	}
-	before := readVaultBytes(t)
+	vf := readVaultFile(t)
+	vf.Records[idOf(t, "bad")][40] ^= 1
+	before := writeVaultFile(t, vf)
 
-	if _, err := RotateKey(testPassword, rotatedPassword); !errors.Is(err, errCorruptValue) {
-		t.Fatalf("RotateKey = %v, want errCorruptValue", err)
+	if _, err := RotateKey(testPassword, rotatedPassword); !errors.Is(err, ErrVaultCorrupt) {
+		t.Fatalf("RotateKey = %v, want ErrVaultCorrupt", err)
 	}
 	if !bytes.Equal(readVaultBytes(t), before) {
 		t.Error("vault.json changed although the rotation aborted")
@@ -149,27 +127,6 @@ func TestRotateKeyAbortsOnACorruptValueAndChangesNothing(t *testing.T) {
 	Lock()
 	if err := Unlock(testPassword); err != nil {
 		t.Fatalf("old password no longer works: %v", err)
-	}
-	if v, err := GetSecretValue("good"); err != nil || v != "fine" {
-		t.Errorf("good = %q, %v", v, err)
-	}
-}
-
-func TestRotateKeyKeepsReferencesToMissingValues(t *testing.T) {
-	setup(t)
-	mustSave(t, "gone", "", "x")
-	mustSave(t, "here", "", "y")
-	if err := keyring.Delete(ServiceName, idOf(t, "gone")); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := RotateKey(testPassword, rotatedPassword); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := GetSecretValue("gone"); !IsValueMissing(err) {
-		t.Errorf("missing value after rotation: %v, want it still reported as missing", err)
-	}
-	if v, err := GetSecretValue("here"); err != nil || v != "y" {
-		t.Errorf("here = %q, %v", v, err)
 	}
 }
 

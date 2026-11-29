@@ -24,14 +24,13 @@ Run the app and exercise the path you changed. For UI changes, try the smallest 
 
 ## Guidelines
 
-- **Keep the layers separate.** `internal/store` knows nothing about the UI; `internal/tui` never talks to the keyring or the filesystem directly, only through `store`; `internal/cli` reaches the keyring through `store` and touches the filesystem only for export/import files.
-- **Never test against the real keychain or clipboard.** Tests must call `keyring.MockInit()` and point `HOME` / `XDG_CONFIG_HOME` / `AppData` at `t.TempDir()`; TUI tests also stub `writeClipboard`. Copy the `setup` helper in `internal/store/keyring_test.go` or `newTestModel` in `internal/tui/update_test.go`.
-- **One test touches the real keyring, and only in CI.** `internal/store/integration_test.go` (build tag `integration`, also gated on `PANDORA_INTEGRATION=1`) runs in the Linux job inside a throwaway D-Bus session. Don't run it on a machine whose keychain you care about.
+- **Keep the layers separate.** `internal/store` knows nothing about the UI; `internal/tui` never touches the vault files directly, only through `store`; `internal/cli` reaches the vault through `store` and touches the filesystem only for export/import files.
+- **Never test against your real vault or clipboard.** Tests point `HOME` / `XDG_CONFIG_HOME` / `AppData` at `t.TempDir()`; TUI tests also stub `writeSecretClipboard`. Copy the `setup` helper in `internal/store/secrets_test.go` or `newTestModel` in `internal/tui/update_test.go`.
 - **Test behaviour, not wiring.** Cover boundaries, error paths and state transitions that a user could observe.
 - **Never log or print secret values**, including in error messages.
-- **Persisted format is an API.** `vault.json` (version 2, encrypted) holds `store.SecretMeta` records; additions must be backwards compatible (missing field = default), and a format change needs a new `version` and a migration.
-- **Order keyring and vault writes so a failure cannot lose a value** (write the new thing, then remove the old one).
-- **Plaintext titles, categories and notes never reach disk, the keyring or logs**; control characters are rejected in them (`store.ValidateText`).
+- **Persisted format is an API.** `vault.json` (version 3, encrypted) holds one sealed record per secret plus a sealed manifest; additions must be backwards compatible (missing field = default), and a format change needs a new `version` and a way across: a migration, or an export/import path agreed with the maintainer (as for version 3, which refuses version 2 data).
+- **Order file writes so a failure cannot lose a value** (write the new thing, then remove the old one).
+- **Plaintext titles, categories, notes and values never reach disk or logs**; control characters are rejected in titles, categories and notes (`store.ValidateText`).
 - Keep exported identifiers documented and run `gofmt`.
 - Match the existing UI conventions: palette in `internal/tui/styles.go`, `✓`/`✗` status messages, English text.
 

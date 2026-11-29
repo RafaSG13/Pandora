@@ -4,9 +4,7 @@
 
 When you change a secret's value, the old one is kept as a previous version (the last `history_depth`, default 3; `0` turns history off). `H` in the interface and `pandora history`, `pandora get --version` and `pandora restore` on the command line list, read and restore them. Saving the value it already has changes nothing, and renaming or editing other fields leaves the history alone.
 
-Previous values are secrets too: they sit in the OS keyring, encrypted under the same key as the current value, and `pandora rm` / `d` deletes every one of them. They add exposure, which is why the depth is a setting. `pandora export` never includes history. `pandora doctor` checks that every previous value is still in the keyring and `--fix` forgets the ones that are not; it keeps an entry whose current value is gone but which still has previous values, so you can `restore` one.
-
-**Going back to an older Pandora.** Versions before this feature ignore the history and drop it the next time they save the vault, which leaves those keyring entries behind unreferenced (still encrypted, but never cleaned up).
+Previous values are secrets too: they sit in the secret's encrypted record in the vault, and `pandora rm` / `d` deletes every one of them. They add exposure, which is why the depth is a setting. `pandora export` never includes history.
 
 ## Audit log
 

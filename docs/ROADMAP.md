@@ -1,6 +1,6 @@
 # Roadmap
 
-Releases 0.1.x, 0.2.0, 0.3.0 and 0.6.0 are published (0.6.0 also carries what was planned as 0.4.0 and 0.5.0; see [Release plan](#release-plan)). 0.7.0 is sharing and security (peer sharing, key rotation, the security-review fixes, CI and release hardening); the API freeze (R-50, R-51) moved to 0.8.0, the 1.0 release candidate. This file is the forward plan, written to be **read by an engineer or an AI agent that then produces a detailed implementation plan** for the next item. Read [How to use this document](#how-to-use-this-document) first.
+Releases 0.1.x, 0.2.0, 0.3.0 and 0.6.0 are published (0.6.0 also carries what was planned as 0.4.0 and 0.5.0; see [Release plan](#release-plan)). 0.7.0 is sharing and security (peer sharing, key rotation, the security-review fixes, CI and release hardening). 0.8.0 moves secret values out of the OS keyring into `vault.json` (format v3, R-58, R-59) and 0.9.0 lets that file live in a shared, synced folder with a merge for concurrent edits (R-41); the API freeze (R-50, R-51) and the fuzzing (R-56) moved to 0.10.0, the 1.0 release candidate, so the format change lands before the freeze. This file is the forward plan, written to be **read by an engineer or an AI agent that then produces a detailed implementation plan** for the next item. Read [How to use this document](#how-to-use-this-document) first.
 
 ## How to use this document
 
@@ -39,9 +39,9 @@ An item is `done` only when its **Acceptance** list holds *and*:
 ## Constraints that apply to every item
 
 - **No network code in the binary and no telemetry.** See [Not planned](#not-planned); lifting it needs an explicit user decision.
-- **Secret values live only in the OS keyring** (service `pandora-cli`, encrypted under the vault key, account = an opaque random ID), never in the vault, logs, error messages, toasts or test output. Names, categories and notes are only ever stored encrypted. Exports with values are encrypted.
-- **`vault.json` is a persisted format** (version `2`, encrypted). New record fields are `omitempty` inside the encrypted JSON and a missing field must have a sensible default. A format change needs a new `version` and a migration; `store.SecretMeta` is also the export/import schema. Any item that cannot honour this must say so in its plan and ask the user.
-- **Layering.** `internal/store` has no UI dependency; `internal/tui` reaches the keyring and files only through `store`; `internal/cli` takes its streams as arguments and returns an exit code (`0` ok, `1` runtime, `2` usage).
+- **Secret values are only ever stored encrypted under the vault key**, inside `vault.json` and nowhere else (since R-58 Pandora no longer touches the OS keyring), never in logs, error messages, toasts or test output. Names, categories and notes are only ever stored encrypted. Exports with values are encrypted.
+- **`vault.json` is a persisted format** (version `3`, encrypted, one sealed record per secret plus a sealed manifest). New record fields are `omitempty` inside the encrypted JSON and a missing field must have a sensible default. A format change needs a new `version` and a migration; `store.SecretMeta` is also the export/import schema. Any item that cannot honour this must say so in its plan and ask the user.
+- **Layering.** `internal/store` has no UI dependency; `internal/tui` reaches the vault files only through `store`; `internal/cli` takes its streams as arguments and returns an exit code (`0` ok, `1` runtime, `2` usage).
 - **Terminal floor.** The TUI must stay usable at 60×18, have an ASCII fallback (`PANDORA_ASCII=1`), and keep the view exactly the window height.
 - **Time-based behaviour uses deadlines** driven by the 1 s `tickMsg` and the injectable `model.now`, not per-action timers.
 
@@ -79,9 +79,12 @@ Never touch the real keychain, config directory or clipboard. Use `keyring.MockI
 | R-35 | Security review fixes (2026-11-28) | 0.7.0 | M | R-33, R-34 | done |
 | R-36 | CI and release supply chain | 0.7.0 | S | – | done |
 | R-52 | TUI polish and known bugs | 0.7.0 | S | – | done |
-| R-50 | API freeze audit (CLI, JSON, exit codes, formats) | 0.8.0 | M | R-25, R-28, R-30, R-24, R-32, R-33, R-34 | todo |
-| R-51 | Format compatibility test corpus | 0.8.0 | M | R-24, R-33, R-34 | todo |
-| R-56 | Fuzz tests for untrusted-input parsers (`parseVault`, `parseExport`, `parseDotenv`, `parseBitwardenJSON`, `OpenShare`) | 0.8.0 | M | – | todo |
+| R-58 | Vault v3: values inside `vault.json`, per-record layout | 0.8.0 | L | – | in-progress (code, tests and docs done; the author's real 0.7.0 → 0.8.0 export/import on macOS pending) |
+| R-59 | Vault location (`vault_path`, symlink-safe writes, local side files) | 0.8.0 | M | R-58 (soft) | todo |
+| R-41 | Folder sync and vault merge (`pandora merge`) | 0.9.0 | L | R-58, R-59 | todo |
+| R-50 | API freeze audit (CLI, JSON, exit codes, formats) | 0.10.0 | M | R-25, R-28, R-30, R-24, R-32, R-33, R-34, R-58, R-59, R-41 | todo |
+| R-51 | Format compatibility test corpus | 0.10.0 | M | R-24, R-33, R-34, R-58 | todo |
+| R-56 | Fuzz tests for untrusted-input parsers (`parseVault`, `parseExport`, `parseDotenv`, `parseBitwardenJSON`, `OpenShare`, the merge engine) | 0.10.0 | M | R-58 (soft), R-41 (soft) | todo |
 | R-05 | Real-environment QA, all three OSes | 1.0.0 gate | M | – | in-progress (macOS keyring and clipboard done; other terminals and OSes open) |
 | R-11 | Concealed clipboard copies, Windows check | 1.0.0 gate | S | – | in-progress (macOS verified; Windows manual QA open) |
 | R-57 | Independent security review | 1.0.0 gate | M | R-35 | todo |
@@ -92,13 +95,13 @@ Never touch the real keychain, config directory or clipboard. Use `keyring.MockI
 | R-44 | Packaging (Scoop/winget, deb/rpm via nfpm, AUR, Nix) | post-1.0 (1.2) | M | R-36 | todo |
 | R-45 | macOS notarisation and Windows code signing | post-1.0 (1.2) | M | R-36 | todo |
 | R-40 | TOTP codes | post-1.0 (1.3) | L | R-20 (done) | todo |
-| R-41 | Folder-sync vault file | post-1.0 (1.4) | L | R-23 (done) | todo |
+| R-61 | Optional keyfile | post-1.0 (1.4) | M | R-58 | todo |
 
 The index is ordered by release, then by the order to build inside it; "first `todo` item whose `Depends` are `done`" therefore walks the plan top to bottom. The section order below matches.
 
 ## Release plan
 
-Versions are SemVer `0.x` until 1.0.0, which freezes the public surface (see R-50 and `docs/STABILITY.md`); from 1.0.0 on only additive changes land in minor releases. `v0.1.0`, `v0.1.1`, `v0.2.0` and `v0.3.0` are published; `0.3.0` rather than `0.2.1` because it added features and extended the persisted records (tags, values split over several keyring entries, `config.json`). Cutting a release is in CONTRIBUTING; **no tag is pushed unless the user asks for it**. Every release needs: `[Unreleased]` renamed to `## [X.Y.Z] - date` in the changelog (the heading format matters to `scripts/release-notes.sh`), the R-05 checklist (`docs/QA.md`) run on macOS for what changed, the `keyring-linux` CI job green, and an upgrade note when a downgrade would lose data.
+Versions are SemVer `0.x` until 1.0.0, which freezes the public surface (see R-50 and `docs/STABILITY.md`); from 1.0.0 on only additive changes land in minor releases. `v0.1.0`, `v0.1.1`, `v0.2.0` and `v0.3.0` are published; `0.3.0` rather than `0.2.1` because it added features and extended the persisted records (tags, values split over several keyring entries, `config.json`). Cutting a release is in CONTRIBUTING; **no tag is pushed unless the user asks for it**. Every release needs: `[Unreleased]` renamed to `## [X.Y.Z] - date` in the changelog (the heading format matters to `scripts/release-notes.sh`), the R-05 checklist (`docs/QA.md`) run on macOS for what changed, the `keyring-linux` CI job green (up to 0.7.x; R-58 removes it with the keyring), and an upgrade note when a downgrade would lose data.
 
 | Release | Theme | Items (build in this order) | Gate before tagging |
 | --- | --- | --- | --- |
@@ -107,14 +110,16 @@ Versions are SemVer `0.x` until 1.0.0, which freezes the public surface (see R-5
 | **0.5.0** (shipped in v0.6.0) | Data safety | R-28 (option B), then R-24 (design first) | R-24 adds an `omitempty` field to the encrypted record and a `history_depth` config key; the vault stays `version: 2` unless the plan finds a reason to bump it. The plan must state what a downgrade does with history entries. R-24 comes before the freeze because it touches the persisted format. R-28 is independent of R-24: if R-24 slips, tag 0.5.0 with R-28 alone. |
 | **0.6.0** (published) | Auditability | R-32 | After 0.4.0 so every new command (`env`, `get --copy`, imports, `expiring`) calls the single audit writer from the start. Opt-in through an `audit_log` config key; a test greps the file for the test secret. Shipped as `v0.6.0` together with 0.4.0 and 0.5.0, without the full `docs/QA.md` macOS pass or the Windows concealed-copy check (R-05 and R-11 stay open). |
 | **0.7.0** | Sharing and security | R-33, R-34, R-35, R-36, R-52 | Checklist for macOS in `docs/QA.md` run by the user, `keyring-linux` CI job and the rest of CI green (race detector, `govulncheck`). Peer sharing and key rotation were never planned as items; they entered without a roadmap entry and are recorded here. Tag only when the user asks; after the tag, `gh attestation verify` on an archive must succeed. |
-| **0.8.0** | Stabilise (1.0 release candidate, no new features) | R-50, R-51, R-56 | R-50 last among features so nothing it freezes still moves. R-51 proves the formats still load (now including `sharing` and `pending`); R-56 fuzzes every parser of untrusted input before the formats are frozen. |
+| **0.8.0** | Vault v3 | R-58, then R-59 | Persisted-format change with no migration: the upgrade note says to `export --values` with 0.7.x before upgrading and `import --values` after; the author does that round trip once on macOS with the real vault. Tag only when the user asks. |
+| **0.9.0** | Shared-folder sync | R-41 | Two simulated machines converge through a shared folder with a conflict copy; `docs/guides/sync.md` is followed once by hand with Syncthing (or two `HOME`s). |
+| **0.10.0** | Stabilise (1.0 release candidate, no new features) | R-50, R-51, R-56 | R-50 last among features so nothing it freezes still moves. R-51 proves the formats still load (v3, the export formats, `pandora-share` v1) and that a v2 vault is refused; R-56 fuzzes every parser of untrusted input before the formats are frozen. |
 | **1.0.0** | Stable | R-53 plus the R-05, R-11 and R-57 gates | QA gates and the independent security review run last, against the final release artefacts. Tag only when the user asks. |
 | 1.1 (post-1.0) | Scripting ergonomics | R-46, then R-43 | R-46 first: every command asks for the master password or reads it from the environment. Needs its `Ask the user` answer before planning. |
 | 1.2 (post-1.0) | Adoption | R-42, R-44, R-45 | Importers, packages and platform signing; none touches the vault format. |
 | 1.3 (post-1.0) | TOTP | R-40 | Additive `kind` field; needs the user's answer to its `Ask the user` question before planning. |
-| 1.4 (post-1.0) | Folder sync | R-41 | Needs the user's answer to its `Ask the user` question; additive only. |
+| 1.4 (post-1.0) | Keyfile | R-61 | Additive KDF field; the plan must say how a lost keyfile is explained to the user (it means a lost vault). |
 
-**1.0.0 criteria:** R-05 and R-11 done on macOS, Linux and Windows; persisted formats (`vault.json` v2, export JSON, `pandora-share` v1) unchanged since 0.7 apart from additive `omitempty` fields, proved by the R-51 corpus; the R-50 stability document published; the R-56 fuzz targets in the tree and run in CI for a short time; R-57 (independent security review) done with its findings fixed or documented; no `blocked` item; `keyring-linux` CI job green.
+**1.0.0 criteria:** R-05 and R-11 done on macOS, Linux and Windows; persisted formats (`vault.json` v3, export JSON, `pandora-share` v1) unchanged since 0.8 apart from additive `omitempty` fields, proved by the R-51 corpus; the R-50 stability document published; the R-56 fuzz targets in the tree and run in CI for a short time; R-57 (independent security review) done with its findings fixed or documented; no `blocked` item.
 
 **Order rationale.**
 - R-30 first: smallest item, reads the existing `expiry_warn_days`.
@@ -125,6 +130,7 @@ Versions are SemVer `0.x` until 1.0.0, which freezes the public surface (see R-5
 - QA gates last: they run against the final artefacts.
 - R-33 to R-36 first: they are already in the tree, and the freeze must describe them.
 - R-56 before R-50: a fuzzer finds the parser bugs that would otherwise force a format change after the freeze.
+- R-58 before the freeze: it changes the persisted format, which 1.0 promises not to break. R-59 next: R-41 needs the vault in a synced folder. R-41 before the freeze so `pandora merge` and the v3 layout it relies on are frozen together.
 - R-57 after the freeze: the reviewer reads the code that will be 1.0.
 
 Sizing rule used for the cut: a release holds at most one L item, or up to three S/M items, so a slipping item never holds back a finished one; move it to the next release instead. 0.5.0 holds R-24 (L) plus R-28 (M): acceptable because R-28 is independent.
@@ -606,36 +612,152 @@ Left out on purpose (documented or kept on this roadmap): size limits of chunk c
 
 ---
 
-## Release 0.8.0 — stabilise (1.0 release candidate)
+## Release 0.8.0 — vault v3
+
+Values move from the OS keyring into the encrypted vault file. Decided on 2026-11-29 after reviewing why the keyring was kept (the analysis is in R-58 *Why*); biometric or other quick unlock is explicitly not wanted (see [Not planned](#not-planned)).
+
+### R-58 Vault v3: values inside `vault.json`
+**Status** in-progress (code, tests and docs done; the author's real 0.7.0 → 0.8.0 export/import on macOS pending) · **Size** L · **Depends** –
+
+**Why.** Values are already sealed under the data key before they reach the keyring, so the keyring adds almost no protection and costs a lot.
+- *No real extra barrier.* `zalando/go-keyring` on macOS shells out to `/usr/bin/security add-generic-password -U -s … -a … -w …` without `-T` (`keyring_darwin.go`, v0.2.8), so the item's ACL trusts `/usr/bin/security` and any process of the user reads it with `security find-generic-password -w`, no prompt. Secret Service (Linux) and wincred (Windows) have no per-application isolation either. The barrier is the master password and Argon2id, as for the file.
+- *Cost.* Values split into ≤ 2000-character entries (`chunks.go`); two stores to keep consistent (a fresh ID per update, orphans, `IsValueMissing`, the `pending` list); one `security` exec per chunk on every reveal; no headless Linux (servers, containers, WSL, CI); backups and new machines need `export`, because a copied `vault.json` has no values; deleting `vault.json` already loses everything (the data key and the title → ID map live only there), so the keyring adds a second way to lose data rather than redundancy.
+- *Sector.* Every master-password manager surveyed keeps values in its own encrypted file or database and uses the OS keychain at most for quick unlock: KeePassXC (`.kdbx`), 1Password, Bitwarden, pass/gopass (GPG files). Tools that keep values in the keychain (`gh`, git-credential-manager, docker credential helpers, envchain) have no master password.
+- *Sync.* R-41 needs the vault file to be complete on its own.
+
+**Scope.** `vault.json` version 3: each record (metadata, current value, history values) is sealed on its own under the data key and stored in the file. **No migration** (decided 2026-11-29: nobody but the author runs Pandora yet): a v2 vault, or a pre-0.2 `metadata.json` profile, is refused with instructions, and users carry their secrets across with `export --values` from 0.7.x and `import --values` into 0.8.0. Pandora stops using the OS keyring altogether and `zalando/go-keyring` leaves `go.mod`. Out: quick or biometric unlock (Not planned), a keyfile (R-61), sync (R-41), where the file lives (R-59).
+
+**Starting points.** `internal/store/vault.go` (`vaultFile`, `vaultVersion`, `aadMeta`, `records`/`setRecords`, `saveRecords`, `commitVault`, `ChangePassword`, `errNewerVault`), `chunks.go` (all keyring CRUD: goes away), `keyring.go`, `history.go`, `restore.go`, `rotate.go` and `pending.go` (pending exists only for keyring cleanup: goes away), `recover.go` and `doctor` (orphan checks go away), `migrate.go` (goes away), the share import path in `share.go`, `lock.go` (`Stamp`), the "value missing" paths (`IsValueMissing`, `cli.secretValue`, the TUI orphan check `orphanMsg`, export's `keyring.ErrNotFound` case in `cli/transfer.go`), every `keyring.MockInit()` in tests, `integration_test.go`, the `keyring-linux` CI job, `docs/QA.md` keyring steps.
+
+**Decisions.**
+- *Layout.* `records` is a JSON object `id → base64(nonce ‖ AEAD(record JSON, AAD = "pandora-v3-record\x00" + id))`, written with sorted keys and one entry per line. Only changed records are resealed; the others keep their bytes, so an edit changes one line, the R-41 merge can tell changed records apart by their ciphertext, and git (for whoever uses it) diffs it cleanly. *Recommended* over today's single sealed `data` blob, which changes completely on every save.
+- *Set integrity.* Per-record AEAD does not stop someone with write access deleting a record or putting back an older ciphertext of the same ID; the single blob did. Add `manifest`: a sealed list of `(id, SHA-256 of the record ciphertext)` checked on load, a mismatch is `ErrVaultCorrupt`. *Recommended.* It changes on every save, so two machines' edits always differ there: R-41's merge recomputes it.
+- *Record.* The value lives in the record (`value`, and `value` in each history entry); `id` becomes a stable record identity (updates keep it, no fresh-ID dance); `chunks` disappears. `MaxValueBytes` stays 32 KB (now a product limit, not a keyring one).
+- *Length leak.* A record's ciphertext length reveals roughly its value length, and git history shows which record changed when. Pad the sealed plaintext to a multiple of 256 bytes. *Recommended;* the remaining leak (record count, edit times) is documented.
+- *Passwords.* `ChangePassword` and `RotateKey` keep their meaning; `RotateKey` now only reseals records in the file.
+- *Unknown title.* `GetSecretValue` returns `store.ErrNotFound` for an unknown title (it returned `keyring.ErrNotFound` on purpose so "unknown" and "value missing" looked alike); "value missing" no longer exists.
+- *Side files.* `.bak`, `vault.lock` and `audit.log` stay next to the vault in this item; R-59 moves them.
+
+**No migration, refuse old data.**
+- A `vault.json` with `version` < 3 is never read for records nor written: CLI and TUI stop with a message that says the vault was made by Pandora 0.7 or earlier and gives the steps (install 0.7.x, `pandora export --values -o FILE`, move the old `vault.json` away, then `pandora import --values FILE` with 0.8.0). Same for a pre-0.2 `metadata.json` without a vault.
+- The old keyring entries (service `pandora-cli`) are left alone; the upgrade note tells how to delete them once the import is checked.
+- What export/import does not carry, stated in the upgrade note: value history, the share identity and trusted peers (peers must be added again), the audit log (stays where it is).
+- An older binary sees `version: 3` and refuses it (`errNewerVault`), never repairs it.
+
+**Ask the user.** Answered 2026-11-29: release 0.8.0 (before the freeze); no migration, users back up with `export --values` and import into the new format; the keyfile comes later (R-61).
+
+**Acceptance.**
+- A v2 `vault.json` and a pre-0.2 `metadata.json` are refused with the instructions, by CLI (exit 1) and TUI (error screen), and their bytes are unchanged afterwards.
+- An `export --values` file written by 0.7.0 (a fixture made with the released binary) imports into 0.8.0 with every title, category, username, notes, tags, expiry and value intact, multi-line and 32 KB values included.
+- `internal/store` and `internal/cli` no longer import `go-keyring`; `go.mod` drops it; `chunks.go`, `migrate.go`, `pending.go`, the fresh-ID update path and the orphan checks are gone.
+- Editing one secret changes exactly its record line and the manifest line (test on the file bytes).
+- Deleting a record line, swapping two record ciphertexts, or restoring an older ciphertext of a record makes load fail with `ErrVaultCorrupt` and nothing is written.
+- `vault.json` contains no plaintext title, category, note or value (grep test).
+- CLI and TUI run against a temp `HOME` (add, edit, history, rotate, export, import, share), and the real 0.7.0 → 0.8.0 export/import is done once on macOS with the author's vault.
+
+**Docs.** `docs/security/` (vault format v3, cryptography, threat model: the keyring paragraph replaced, manifest, padding, old copies and `--rotate-key`), `docs/ARCHITECTURE.md`, `AGENTS.md` (write path, keyring and migration notes removed, isolation recipe without `keyring.MockInit`), README (security model, an "Upgrading from 0.7" section), `docs/QA.md` (keyring steps removed), CHANGELOG with the upgrade note (export before upgrading; Homebrew keeps only the latest formula, so after a `brew upgrade` the 0.7.0 archive from the GitHub release is the way back), this file's Constraints (drop the "until R-58" wording).
+
+### R-59 Vault location
+**Status** todo · **Size** M · **Depends** R-58 (soft: it works without it, but a v2 vault cannot be synced usefully)
+
+**Why.** R-41 needs `vault.json` inside a synced folder (Syncthing, iCloud Drive, Dropbox, a git checkout). A symlink at the default path does not survive a save: `replaceFile` (`vault.go`) creates the temp file in the link's directory and `os.Rename` replaces the link itself with a regular file, so the first save silently detaches the vault from the synced folder. Symlinking the whole `pandora` directory works but puts `config.json`, `vault.json.bak`, `vault.lock`, `audit.log` and the R-41 base in it.
+
+**Scope.** A `vault_path` setting (`config.json`, env `PANDORA_VAULT`, env > file > default). The store resolves symlinks of the vault path before reading and writing. `vault.json.bak`, `vault.lock`, `audit.log` (and `.1`) and R-41's `vault.synced.json` stay in `UserConfigDir()/pandora` wherever the vault is. `config.json` stays local (it holds `vault_path`).
+
+**Starting points.** `vaultPath` and `replaceFile` (`vault.go`), `lock.go` (`lockVault`), `audit.go` (log path from `filepath.Dir` of the vault), `recover.go` (backup path), `SetHistoryDepth` (`history.go`, the pattern for a setting pushed into `store`), `internal/config` (`Keys`, `set`, `Get`), `docs/reference/configuration.md`, `scripts/docsgen`.
+
+**Decisions.**
+- `store.SetVaultPath` called by `cli` and `tui` after `config.Load`, like `SetHistoryDepth`, so `store` keeps no config dependency. *Recommended.*
+- `~/` is expanded; a relative path is rejected with a config warning and the default is used.
+- A `vault_path` with no file behaves like a first run (create a vault); `doctor` prints the resolved path so a wrong setting is visible.
+- `vault.lock` only serialises processes on one machine; the user's sync tool does the transfer between machines, so it stays local.
+
+**Ask the user.** Answered 2026-11-29: the environment variable is `PANDORA_VAULT`.
+
+**Acceptance.** With `vault_path` in a temp directory, add, edit and delete leave only `vault.json` there (no `.bak`, lock, audit log or temp file after the call); the side files appear in the config directory; a default path that is a symlink still points to its target after several saves; `config set|get vault_path` round-trips; the docsgen test passes.
+
+**Docs.** `docs/reference/configuration.md`, README, CHANGELOG.
+
+---
+
+## Release 0.9.0 — sync
+
+Decided on 2026-11-29: the user may keep the vault in a shared, synced folder, and Pandora merges concurrent edits (R-41). Pandora never moves the file itself: no SSH, no git, no network (SSH sync was considered and dropped, see [Not planned](#not-planned)). Git still works as a transport with the same merge, for whoever wants it.
+
+### R-41 Folder sync and vault merge
+**Status** todo · **Size** L · **Depends** R-58, R-59
+
+**Why.** The same secrets (tokens, keys) on several machines, updated on any of them. After R-58 the vault is one self-contained encrypted file and after R-59 it can live in any folder. A folder-sync tool (Syncthing, iCloud Drive, Dropbox, Nextcloud) then moves it with no network code in Pandora, which is how KeePassXC syncs. What is missing is the merge: when two machines edit before the tool syncs, the tool keeps one file and leaves the other as a conflict copy, and today the user would lose one side. (Replaces the earlier plan of a separate age-encrypted sync file next to a keyring-backed vault.)
+
+**Scope.**
+- **Merge engine** in `store`: three-way merge by record ID of a base, ours and theirs, all v3 files under the same data key. The base gives deletions, so no tombstones are needed:
+  - changed on one side only → that side; the same change on both → it;
+  - changed differently on both → the newer `Updated` wins and the other value goes into that record's history (R-24); reported;
+  - deleted on one side, changed on the other → keep the changed record; reported;
+  - added on both sides with the same title (different IDs) → keep both, the incoming one renamed `Title (2)`; reported;
+  - the manifest is recomputed and sealed;
+  - `kdf`, `wrapped_key` or `sharing` changed on one side only → that side; changed on both, or the sides use different data keys (a `--rotate-key` on one machine) → refuse and change nothing;
+  - reports name titles only, never values.
+- **Local base.** `vault.synced.json` in the local config directory (an R-59 side file, never in the synced folder): the last vault content this machine knows the other side also had. It is replaced after every merge and whenever Pandora loads a vault file it did not write itself (R-27's `Stamp` changed) and no conflict copy exists. Without a base the merge is two-way: a union, deletions cannot be detected and are reported as "may have come back".
+- **Conflict copies.** At unlock and on a `Stamp` change, look next to the vault for the names the common tools use: Syncthing `vault.sync-conflict-*.json`, Dropbox `vault (* conflicted copy*).json`, Nextcloud `vault (conflicted copy*).json`, iCloud `vault 2.json`. The TUI offers to merge them and the CLI warns on stderr; `pandora merge` does it. A conflict copy is deleted only after the merged vault is written.
+- **CLI.** `pandora merge [--base FILE] [--into FILE] OTHER...` merges each `OTHER` into `--into` (default: the vault) using `--base` (default: `vault.synced.json`). Exit 0 merged, 1 refused (nothing written), 2 usage.
+- **Git, for whoever wants it.** The same command is a git merge driver: `.gitattributes` `vault.json merge=pandora` and `git config merge.pandora.driver "pandora merge --base %O --into %A %B"`. A guide section shows it; Pandora never runs git.
+- A running TUI picks up a synced file through `Stamp`; a synced key rotation locks it with `ErrKeyChanged`, as today.
+- The master password for `merge` comes from the terminal or `PANDORA_MASTER_PASSWORD` (R-46 would remove the prompt).
+
+**Decisions.**
+- Conflict rule (decided 2026-11-29): the most recent `Updated` wins and history keeps the loser. The guide documents the case: clock skew between machines can make the older edit win; the other value is then one step back in the secret's history (`pandora history`, `pandora restore`, the TUI history view), never lost.
+- Detection is by file name only, never by scanning the whole folder; unknown tools still work through `pandora merge OTHER`.
+- The guide recommends Syncthing (machine to machine, no cloud) and warns about iCloud "Optimise Mac storage" evicting the file.
+- Old copies: sync tools with versioning and git keep old `vault.json` files that open with the password they had, and `passwd` alone keeps the data key. The guide says to use `passwd --rotate-key` after a suspected leak.
+
+**Acceptance.**
+- Engine tests: edits to different secrets, to the same secret, delete against edit, same-title adds, a missing base (two-way), and a key rotation on one side (refused, nothing written); every overwritten value ends in history; the result loads and its manifest verifies.
+- Two simulated machines (two `HOME`s sharing a temp folder, a Syncthing-style conflict copy created by the test) converge after `pandora merge`, the conflict copy is gone, and `vault.synced.json` matches on both.
+- The git driver line merges two temp clones with the real `git` binary (skipped when git is missing).
+- A wrong password exits 1 and changes nothing; no file in the synced folder contains a plaintext title or value.
+- Run for real: the TUI offers the merge when a conflict copy appears next to the vault.
+
+**Docs.** `docs/guides/sync.md` (Syncthing, iCloud, Dropbox, Nextcloud, git), `docs/security/` (sync threat model, old copies), README, `docs/reference/cli-flags.md` (docsgen), CHANGELOG.
+
+---
+
+## Release 0.10.0 — stabilise (1.0 release candidate)
 
 No new features: this release is the 1.0 release candidate. Everything here is about making the public surface boring and provable.
 
 ### R-50 API freeze audit
-**Status** todo · **Size** M · **Depends** R-25, R-28, R-30, R-24, R-32
+**Status** todo · **Size** M · **Depends** R-25, R-28, R-30, R-24, R-32, R-58, R-59, R-41
 
-**Scope.** Enumerate from `commands()` (`internal/cli/registry.go`) every command, flag, exit code (`0/1/2/3`), stdout format and JSON shape (`list --json`, `expiring --json`, export JSON `SecretMeta`, `config get`). Write them into a new `docs/STABILITY.md`: *frozen from 1.0* (commands, flags, exit codes, JSON schemas, `vault.json` v2, export format) and *may change in minor releases* (TUI keys, layout, wording of messages). Rename or remove anything awkward now (for example inconsistent flag names between `get`, `env` and `run`) as a clean cutover with a changelog note; after 1.0 only additive changes.
+**Scope.** Enumerate from `commands()` (`internal/cli/registry.go`) every command, flag, exit code (`0/1/2/3`), stdout format and JSON shape (`list --json`, `expiring --json`, export JSON `SecretMeta`, `config get`). Write them into a new `docs/STABILITY.md`: *frozen from 1.0* (commands, flags, exit codes, JSON schemas, `vault.json` v3, export format) and *may change in minor releases* (TUI keys, layout, wording of messages). Rename or remove anything awkward now (for example inconsistent flag names between `get`, `env` and `run`) as a clean cutover with a changelog note; after 1.0 only additive changes.
 
 **Also in scope (added with 0.7.0).** The sharing surface: `id`, `peer add|list|rm`, `peer list --json`, `passwd --rotate-key`, `export --to` and the `pandora-share` v1 file format.
+
+**Also in scope (added with 0.8.0 and 0.9.0).** `vault_path` / `PANDORA_VAULT` and `pandora merge` (including its use as a git merge driver).
 
 **Ask the user.** Which awkward names to change, once the audit lists them.
 
 **Acceptance.** `docs/STABILITY.md` exists and matches the code; a test snapshots `commands()` flag names and the exit-code constants so accidental changes fail CI.
 
 ### R-51 Format compatibility test corpus
-**Status** todo · **Size** M · **Depends** R-24
+**Status** todo · **Size** M · **Depends** R-24, R-58
 
-**Scope.** Check in `internal/store/testdata/` a `vault.json` fixture per shipped format state (0.2.0 record, 0.3.0 with tags and chunks, 0.5.0 with history), created with fixed KDF parameters and a known password, plus an export JSON from each. Tests load every fixture with the current code. Fixtures use synthetic titles and values only.
+**Scope.** Check in `internal/store/testdata/` v3 `vault.json` fixtures (plain records, tags, history, multi-line and 32 KB values, `sharing`), created with fixed KDF parameters and a known password, plus an export JSON with and without values. Tests load every fixture with the current code. Fixtures use synthetic titles and values only.
 
-**Also in scope (added with 0.7.0).** A 0.7.0 fixture with the `sharing` and `pending` fields, and a share-file fixture that the current code opens with the fixture identity.
+**Also in scope (added with 0.7.0).** A share-file fixture that the current code opens with the fixture identity.
 
-**Acceptance.** All fixtures unlock and list the expected titles; adding a field without `omitempty` or breaking an old record fails a test. If R-24 bumps the vault version, the corpus gains a migration fixture.
+**Also in scope (added with 0.8.0).** An `export --values` file written by the released 0.7.0 binary (the supported way across the v2 → v3 break) imports intact; a v2 `vault.json` fixture is refused without being modified.
+
+**Acceptance.** All fixtures unlock and list the expected titles; adding a field without `omitempty` or breaking an old record fails a test; a later vault version needs a fixture for the previous one.
 
 ### R-56 Fuzz tests for untrusted-input parsers
-**Status** todo · **Size** M · **Depends** –
+**Status** todo · **Size** M · **Depends** R-58 (soft), R-41 (soft)
 
 **Why.** `vault.json`, export files, dotenv and Bitwarden imports and share files come from outside the process (a synced folder, a download, a peer). The parsers are bounded by hand-written checks and example tests only.
 
 **Scope.** Go native fuzz targets (`FuzzParseVault`, `FuzzParseExport`, `FuzzParseDotenv`, `FuzzParseBitwardenJSON`, `FuzzOpenShare`) with seed corpora from the R-51 fixtures. Invariants: no panic, no allocation proportional to a claimed size, nothing written before the input validates. A CI job runs each target for about 30 seconds.
+
+**Also in scope (added with 0.8.0 and 0.9.0).** `FuzzParseVault` targets the v3 layout (records, manifest); `FuzzMerge` feeds three arbitrary vault files to the merge driver: it must refuse or produce a vault that loads.
 
 **Ask the user.** None expected.
 
@@ -745,28 +867,23 @@ No new features: this release is the 1.0 release candidate. Everything here is a
 
 **Acceptance.** RFC 6238 vectors pass; code refreshes on the tick without redrawing the whole value box; old metadata loads as `password`.
 
-### R-41 Folder-sync vault file
-**Status** todo · **Size** L · **Depends** R-23 (done); post-1.0 (1.4)
+### R-61 Optional keyfile
+**Status** todo · **Size** M · **Depends** R-58
 
-**Why.** Syncing across machines is the most requested feature of any vault, but "no network" is a stated non-goal.
+**Why.** After R-58 and R-41 the whole vault may sit in a synced folder or a repository. Anyone who gets a copy can attack the master password offline. A keyfile (a random file mixed into the key derivation and kept out of the synced folder, as in KeePassXC) makes such a copy useless without it.
 
-**Scope.** Keep it **network-free in the binary**: `pandora sync --dir PATH` reads/writes a single age-encrypted vault file in a folder the user already syncs (iCloud Drive, Dropbox, a git checkout). Pandora never talks to a service.
+**Scope.** `pandora keyfile new|add|remove` (names to decide in the plan), an additive `keyfile` marker in `kdf`, the KEK derived from the password and the keyfile's hash; `passwd` keeps or changes it.
 
-**Decisions (design needed).**
-- Conflict model: per-secret last-write-wins using `Updated` + a version counter, with a conflicts report; never silent overwrite.
-- Encryption: reuse the age passphrase flow from `export --values`; how the passphrase is cached for non-interactive use (`PANDORA_PASSPHRASE` exists already).
-- Deleted secrets need tombstones, otherwise they resurrect.
-- Merge must be atomic with respect to the keyring (reuse `RestoreSecrets` rollback).
+**Ask the user.** Where the keyfile path lives (config key, flag, env); whether `export --values` should warn that the export is protected by its passphrase only.
 
-**Ask the user.** Does this respect the "no sync" intent, given that the transport is the user's folder? If not, drop it.
-
-**Acceptance.** Two simulated devices converge after edits, deletes and a conflict; the vault file contains no plaintext titles or values; wrong passphrase fails without modifying anything.
+**Acceptance.** A vault with a keyfile does not unlock with the password alone nor with a different file; removing the keyfile requires the current one; a vault without a keyfile behaves exactly as before; the docs say plainly that losing the keyfile loses the vault.
 
 ---
 
 ## Not planned
 
-- **Network features, telemetry, hosted sync.** An explicit non-goal; R-41 is the only sanctioned approximation and needs the user's approval.
+- **Network features, telemetry, hosted sync.** An explicit non-goal; R-41 (a folder the user syncs with their own tool) is the only sanctioned approximation: Pandora itself never opens a connection.
+- **SSH sync** (`pandora sync` through the user's `ssh`, considered as R-60): dropped by the user on 2026-11-29; a shared folder (R-41) covers the need.
 - **`tab` inside the filter prompt** to pick a category: `1`–`9` covers it without overloading the list's own filter input.
-- **Biometric unlock** (Touch ID, Windows Hello): needs cgo/OS APIs; revisit only if R-31 ships and demand exists.
+- **Biometric or quick unlock** (Touch ID, Windows Hello, keychain-cached key): needs cgo/OS APIs and code signing, and a cached key without hardware protection would be readable by any process of the user. Confirmed not wanted on 2026-11-29 (R-58 planning).
 - **Migrating the CLI to Cobra** just for completions (see R-08).

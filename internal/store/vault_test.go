@@ -5,11 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
-
-	"github.com/zalando/go-keyring"
 )
 
 func readVaultBytes(t *testing.T) []byte {
@@ -22,9 +22,31 @@ func readVaultBytes(t *testing.T) []byte {
 	return b
 }
 
+func readVaultFile(t *testing.T) vaultFile {
+	t.Helper()
+	var vf vaultFile
+	if err := json.Unmarshal(readVaultBytes(t), &vf); err != nil {
+		t.Fatal(err)
+	}
+	return vf
+}
+
+func writeVaultFile(t *testing.T, vf vaultFile) []byte {
+	t.Helper()
+	out, err := marshalVault(vf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, _ := vaultPath()
+	if err := os.WriteFile(p, out, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
 func TestNothingSensitiveIsStoredInPlainText(t *testing.T) {
 	setup(t)
-	meta := SecretMeta{Title: "Pypi Key", Category: "Cat-Sensitive", Created: "2026-01-02", Notes: "note-sensitive", Expires: "2031-05-06"}
+	meta := SecretMeta{Title: "Pypi Key", Category: "Cat-Sensitive", Username: "user-sensitive", Created: "2026-01-02", Notes: "note-sensitive", Expires: "2031-05-06", Tags: []string{"tag-sensitive"}}
 	if err := SaveSecret(meta, "value-sensitive"); err != nil {
 		t.Fatal(err)
 	}
@@ -35,28 +57,18 @@ func TestNothingSensitiveIsStoredInPlainText(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	secrets := []string{"Pypi Key", "Cat-Sensitive", "note-sensitive", "2031-05-06", "value-sensitive"}
+	secrets := []string{"Pypi Key", "Cat-Sensitive", "user-sensitive", "note-sensitive", "2031-05-06", "tag-sensitive", "value-sensitive"}
 	for name, data := range map[string][]byte{"vault.json": readVaultBytes(t), "vault.json.bak": bak} {
 		for _, s := range secrets {
-			if bytes.Contains(data, []byte(s)) {
+			if bytes.Contains(bytes.ToLower(data), []byte(strings.ToLower(s))) {
 				t.Errorf("%s contains %q", name, s)
 			}
 		}
 	}
-
-	if _, err := keyring.Get(ServiceName, "Pypi Key"); !errors.Is(err, keyring.ErrNotFound) {
-		t.Errorf("keyring still has an account named after the title: err = %v", err)
-	}
-	id := idOf(t, "Pypi Key")
-	if !regexp.MustCompile(`^[0-9a-f]{32}$`).MatchString(id) {
-		t.Errorf("account %q is not a 32-hex random ID", id)
-	}
-	stored, err := keyring.Get(ServiceName, id)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(stored, "value-sensitive") || !strings.HasPrefix(stored, "pv2:") {
-		t.Errorf("keyring value is not encrypted: %q", stored)
+	for id := range readVaultFile(t).Records {
+		if !regexp.MustCompile(`^[0-9a-f]{32}$`).MatchString(id) {
+			t.Errorf("record ID %q is not 32 random hex digits", id)
+		}
 	}
 }
 
@@ -95,7 +107,6 @@ func TestLockedStoreRefusesEverything(t *testing.T) {
 		"GetSecretValue": func() error { _, err := GetSecretValue("a"); return err }(),
 		"UpdateSecret":   UpdateSecret("a", SecretMeta{Title: "a"}, &nv),
 		"DeleteSecret":   DeleteSecret("a"),
-		"MissingValues":  func() error { _, err := MissingValues(); return err }(),
 		"RestoreSecrets": RestoreSecrets([]Restore{{Meta: SecretMeta{Title: "c"}}}),
 	}
 	for name, err := range calls {
@@ -139,61 +150,86 @@ func TestChangePasswordKeepsValuesAndRejectsOldPassword(t *testing.T) {
 	}
 }
 
-func TestSwappedKeyringCiphertextsAreRejected(t *testing.T) {
+// A synced folder or git diffs the file line by line: an edit must touch
+// only the edited secret's line and the manifest's.
+func TestEditingOneSecretRewritesOnlyItsRecord(t *testing.T) {
 	setup(t)
 	mustSave(t, "a", "X", "one")
 	mustSave(t, "b", "X", "two")
-	ida, idb := idOf(t, "a"), idOf(t, "b")
-	sa, _ := keyring.Get(ServiceName, ida)
-	sb, _ := keyring.Get(ServiceName, idb)
-	if err := keyring.Set(ServiceName, ida, sb); err != nil {
-		t.Fatal(err)
-	}
-	if err := keyring.Set(ServiceName, idb, sa); err != nil {
-		t.Fatal(err)
-	}
+	mustSave(t, "c", "X", "three")
+	before := strings.Split(string(readVaultBytes(t)), "\n")
 
-	for _, title := range []string{"a", "b"} {
-		if v, err := GetSecretValue(title); err == nil {
-			t.Errorf("GetSecretValue(%q) = %q after swap, want error", title, v)
+	nv := "two, changed"
+	if err := UpdateSecret("b", SecretMeta{Title: "b", Category: "X"}, &nv); err != nil {
+		t.Fatal(err)
+	}
+	after := strings.Split(string(readVaultBytes(t)), "\n")
+	if len(after) != len(before) {
+		t.Fatalf("line count %d -> %d", len(before), len(after))
+	}
+	var changed []string
+	for i := range after {
+		if after[i] != before[i] {
+			key, _, _ := strings.Cut(strings.TrimSpace(after[i]), ":")
+			changed = append(changed, key)
 		}
 	}
-}
-
-func TestPlainKeyringValueIsRejected(t *testing.T) {
-	setup(t)
-	mustSave(t, "a", "X", "one")
-	if err := keyring.Set(ServiceName, idOf(t, "a"), "plain"); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := GetSecretValue("a"); err == nil || !strings.Contains(err.Error(), "corrupt") {
-		t.Errorf("err = %v, want corrupt-value error", err)
+	want := []string{`"` + idOf(t, "b") + `"`, `"manifest"`}
+	slices.Sort(changed)
+	slices.Sort(want)
+	if !slices.Equal(changed, want) {
+		t.Errorf("changed lines %q, want b's record and the manifest %q", changed, want)
 	}
 }
 
-func TestTamperedVaultDataIsRejectedAndNotOverwritten(t *testing.T) {
+func TestRecordSizeDoesNotRevealTheExactValueLength(t *testing.T) {
+	setup(t)
+	mustSave(t, "a", "X", "x")
+	mustSave(t, "b", "X", strings.Repeat("y", 100))
+	vf := readVaultFile(t)
+	if la, lb := len(vf.Records[idOf(t, "a")]), len(vf.Records[idOf(t, "b")]); la != lb {
+		t.Errorf("sealed sizes %d and %d differ for values of 1 and 100 bytes", la, lb)
+	}
+}
+
+func TestTamperedRecordsAreRejectedAndNotOverwritten(t *testing.T) {
 	setup(t)
 	mustSave(t, "a", "X", "one")
-
-	var vf vaultFile
-	if err := json.Unmarshal(readVaultBytes(t), &vf); err != nil {
+	mustSave(t, "b", "X", "two")
+	older := readVaultFile(t).Records[idOf(t, "a")]
+	nv := "one, changed"
+	if err := UpdateSecret("a", SecretMeta{Title: "a", Category: "X"}, &nv); err != nil {
 		t.Fatal(err)
 	}
-	vf.Data[len(vf.Data)/2] ^= 0xff
-	tampered, _ := json.Marshal(vf)
-	p, _ := vaultPath()
-	if err := os.WriteFile(p, tampered, 0600); err != nil {
-		t.Fatal(err)
-	}
+	good := readVaultFile(t)
+	ida, idb := idOf(t, "a"), idOf(t, "b")
 
-	if _, err := LoadMetadata(); err == nil {
-		t.Fatal("LoadMetadata accepted tampered data")
-	}
-	if err := SaveSecret(SecretMeta{Title: "b"}, "v"); err == nil {
-		t.Fatal("SaveSecret succeeded on tampered vault")
-	}
-	if got := readVaultBytes(t); !bytes.Equal(got, tampered) {
-		t.Error("tampered vault was overwritten")
+	for name, mutate := range map[string]func(*vaultFile){
+		"flipped byte":  func(v *vaultFile) { v.Records[ida][40] ^= 1 },
+		"swapped":       func(v *vaultFile) { v.Records[ida], v.Records[idb] = v.Records[idb], v.Records[ida] },
+		"deleted":       func(v *vaultFile) { delete(v.Records, idb) },
+		"older copy":    func(v *vaultFile) { v.Records[ida] = older },
+		"duplicated":    func(v *vaultFile) { v.Records[strings.Repeat("0", 32)] = v.Records[ida] },
+		"manifest byte": func(v *vaultFile) { v.Manifest[30] ^= 1 },
+	} {
+		vf := good
+		vf.Records = map[string][]byte{}
+		for id, blob := range good.Records {
+			vf.Records[id] = bytes.Clone(blob)
+		}
+		vf.Manifest = bytes.Clone(good.Manifest)
+		mutate(&vf)
+		tampered := writeVaultFile(t, vf)
+
+		if _, err := LoadMetadata(); !errors.Is(err, ErrVaultCorrupt) {
+			t.Errorf("%s: LoadMetadata = %v, want ErrVaultCorrupt", name, err)
+		}
+		if err := SaveSecret(SecretMeta{Title: "c"}, "v"); err == nil {
+			t.Errorf("%s: SaveSecret succeeded on a tampered vault", name)
+		}
+		if !bytes.Equal(readVaultBytes(t), tampered) {
+			t.Errorf("%s: the tampered vault was overwritten", name)
+		}
 	}
 }
 
@@ -205,18 +241,11 @@ func TestHostileKDFParametersAreRejected(t *testing.T) {
 		"time":    func(v *vaultFile) { v.KDF.Time = 1000 },
 		"threads": func(v *vaultFile) { v.KDF.Threads = 0 },
 		"alg":     func(v *vaultFile) { v.KDF.Alg = "scrypt" },
-		"version": func(v *vaultFile) { v.Version = 1 },
+		"version": func(v *vaultFile) { v.Version = 0 },
 	} {
-		var vf vaultFile
-		if err := json.Unmarshal(readVaultBytes(t), &vf); err != nil {
-			t.Fatal(err)
-		}
+		vf := readVaultFile(t)
 		mutate(&vf)
-		out, _ := json.Marshal(vf)
-		p, _ := vaultPath()
-		if err := os.WriteFile(p, out, 0600); err != nil {
-			t.Fatal(err)
-		}
+		writeVaultFile(t, vf)
 		err := Unlock(testPassword)
 		if err == nil || errors.Is(err, ErrWrongPassword) {
 			t.Errorf("%s: err = %v, want a parameter error without running the KDF", name, err)
@@ -224,6 +253,56 @@ func TestHostileKDFParametersAreRejected(t *testing.T) {
 		if IsUnlocked() {
 			t.Errorf("%s: unlocked with hostile parameters", name)
 		}
+	}
+}
+
+func TestOldDataIsRefusedAndLeftAlone(t *testing.T) {
+	setup(t)
+	if err := CheckOldData(); err != nil {
+		t.Fatalf("CheckOldData on a current vault = %v", err)
+	}
+	p, _ := vaultPath()
+	v2 := []byte(`{"version":2,"kdf":{"alg":"argon2id","salt":"AAAAAAAAAAAAAAAAAAAAAA==","time":1,"memory_kib":8,"threads":1},"wrapped_key":"AA==","data":"AA=="}`)
+	if err := os.WriteFile(p, v2, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	Lock()
+	if err := CheckOldData(); !errors.Is(err, ErrOldVault) || !strings.Contains(err.Error(), "export --values") {
+		t.Errorf("CheckOldData on a v2 vault = %v, want ErrOldVault with the steps", err)
+	}
+	if err := Unlock(testPassword); !errors.Is(err, ErrOldVault) {
+		t.Errorf("Unlock on a v2 vault = %v, want ErrOldVault", err)
+	}
+	if rep, err := InspectVault(testPassword); err != nil || rep.Vault.Health != FileOld {
+		t.Errorf("InspectVault = %+v, %v; want FileOld", rep.Vault, err)
+	}
+	if err := RestoreVaultBackup(testPassword); err == nil {
+		t.Error("RestoreVaultBackup replaced a v2 vault")
+	}
+	if got, _ := os.ReadFile(p); !bytes.Equal(got, v2) {
+		t.Error("the v2 vault was modified")
+	}
+
+	// A pre-0.2 profile: metadata.json and no vault.
+	for _, f := range []string{p, p + ".bak"} {
+		if err := os.Remove(f); err != nil && !os.IsNotExist(err) {
+			t.Fatal(err)
+		}
+	}
+	legacy := filepath.Join(filepath.Dir(p), "metadata.json")
+	if err := os.WriteFile(legacy, []byte(`[{"title":"t"}]`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := CheckOldData(); !errors.Is(err, ErrOldVault) {
+		t.Errorf("CheckOldData with metadata.json = %v, want ErrOldVault", err)
+	}
+
+	// A damaged vault is not old data: doctor handles it.
+	if err := os.WriteFile(p, []byte("{not json"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := CheckOldData(); err != nil {
+		t.Errorf("CheckOldData on a damaged vault = %v, want nil", err)
 	}
 }
 
@@ -255,7 +334,6 @@ func TestControlCharactersAreRejected(t *testing.T) {
 }
 
 func TestCreateRequiresLongPasswordAndNoExistingVault(t *testing.T) {
-	keyring.MockInit()
 	dir := t.TempDir()
 	t.Setenv("HOME", dir)
 	t.Setenv("XDG_CONFIG_HOME", dir+"/.config")

@@ -8,8 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/zalando/go-keyring"
-
 	"github.com/RafaSG13/Pandora/internal/store"
 )
 
@@ -157,20 +155,6 @@ func TestExportRefusesToOverwriteWithoutForce(t *testing.T) {
 	}
 }
 
-func TestExportWithValuesFailsListingEntriesWithoutValue(t *testing.T) {
-	isolate(t)
-	seed(t)
-	keyring.MockInit() // every value is gone; the vault still lists both entries
-	file := filepath.Join(t.TempDir(), "b.age")
-	code, _, stderr := withPass(pass).run(t, "export", "--values", "-o", file)
-	if code != 1 || !strings.Contains(stderr, "bravo") || !strings.Contains(stderr, "doctor") {
-		t.Errorf("code %d stderr %q", code, stderr)
-	}
-	if _, err := os.Stat(file); err == nil {
-		t.Error("partial export written")
-	}
-}
-
 func TestEncryptedExportImportRoundTrip(t *testing.T) {
 	isolate(t)
 	seed(t)
@@ -199,8 +183,37 @@ func TestEncryptedExportImportRoundTrip(t *testing.T) {
 			t.Errorf("value %s = %q, %v; want %q", title, got, err, want)
 		}
 	}
-	if missing, _ := store.MissingValues(); len(missing) != 0 {
-		t.Errorf("missing values after restore: %v", missing)
+}
+
+// testdata/export-0.7.0.age was written by Pandora 0.7.0's own code (keyring
+// values, vault format 2) with passphrase "fixture passphrase". It is the only
+// way across the v2 -> v3 break, so it must import intact.
+func TestImportsAnExportFromPandora07(t *testing.T) {
+	isolate(t)
+	code, stdout, stderr := withPass("fixture passphrase").run(t, "import", filepath.Join("testdata", "export-0.7.0.age"), "--values")
+	if code != 0 || !strings.Contains(stdout, "Imported 3") {
+		t.Fatalf("import: %d %q %q", code, stdout, stderr)
+	}
+	items, err := store.LoadMetadata()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []store.SecretMeta{
+		{Title: "github-token", Category: "Tokens", Username: "rafa", Created: "2026-01-02", Expires: "2027-01-02", Notes: "https://github.com/settings/tokens", Tags: []string{"ci", "prod"}},
+		{Title: "ssh-deploy-key", Category: "Infra", Created: "2026-02-03"},
+		{Title: "max-size", Category: "Misc", Created: "2026-03-04"},
+	}
+	if !reflect.DeepEqual(items, want) {
+		t.Errorf("metadata = %+v\nwant %+v", items, want)
+	}
+	for title, value := range map[string]string{
+		"github-token":   "ghp_fixtureValue123",
+		"ssh-deploy-key": "-----BEGIN KEY-----\nline two\r\n  spaced  \n-----END KEY-----\n",
+		"max-size":       strings.Repeat("0123456789abcdef", store.MaxValueBytes/16),
+	} {
+		if got, err := store.GetSecretValue(title); err != nil || got != value {
+			t.Errorf("%s: %d bytes, %v; want the exported value", title, len(got), err)
+		}
 	}
 }
 
@@ -294,7 +307,7 @@ func TestImportSkipsExistingUnlessOverwrite(t *testing.T) {
 	}
 }
 
-func TestImportMetadataOnlyLeavesValuesAbsent(t *testing.T) {
+func TestImportMetadataOnlyLeavesValuesEmpty(t *testing.T) {
 	isolate(t)
 	seed(t)
 	file := filepath.Join(t.TempDir(), "meta.json")
@@ -308,8 +321,10 @@ func TestImportMetadataOnlyLeavesValuesAbsent(t *testing.T) {
 	if code != 0 || !strings.Contains(stdout, "Imported 2") || !strings.Contains(stdout, "no value") {
 		t.Fatalf("import: %d %q", code, stdout)
 	}
-	if missing, _ := store.MissingValues(); len(missing) != 2 {
-		t.Errorf("missing = %v, want both entries flagged", missing)
+	for _, title := range []string{"alpha", "bravo"} {
+		if v, err := store.GetSecretValue(title); err != nil || v != "" {
+			t.Errorf("%s = %q, %v; want an empty value", title, v, err)
+		}
 	}
 
 	// --values makes no sense for a file without values.
@@ -332,8 +347,8 @@ func TestImportWithoutValuesFlagIgnoresValuesInFile(t *testing.T) {
 	if code != 0 || !strings.Contains(stderr, "--values") {
 		t.Fatalf("import: %d %q", code, stderr)
 	}
-	if _, err := store.GetSecretValue("alpha"); err == nil {
-		t.Error("values were restored without --values")
+	if v, err := store.GetSecretValue("alpha"); err != nil || v != "" {
+		t.Errorf("alpha = %q, %v; values were restored without --values", v, err)
 	}
 }
 

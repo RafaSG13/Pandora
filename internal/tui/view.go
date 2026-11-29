@@ -2,7 +2,6 @@ package tui
 
 import (
 	"fmt"
-	"runtime"
 	"strings"
 	"time"
 
@@ -75,29 +74,14 @@ func (m model) view() string {
 	return strings.Join(lines, "\n")
 }
 
-// backendName is the OS keyring Pandora talks to.
-func backendName() string {
-	switch runtime.GOOS {
-	case "darwin":
-		return "Keychain"
-	case "windows":
-		return "Credential Manager"
-	default:
-		return "Secret Service"
-	}
-}
-
 func (m model) renderHeader() string {
-	left := subtleStyle.Render(g.logo) + " " + gradientText("PANDORA") + subtleStyle.Render(" "+g.sep+" "+backendName())
+	left := subtleStyle.Render(g.logo) + " " + gradientText("PANDORA")
 
 	chip := lipgloss.NewStyle().Foreground(success).Render(g.dot + " unlocked")
 	// Right-hand pieces in priority order; those that do not fit are dropped.
 	pieces := []string{subtleStyle.Render(count(m.total)), chip}
 	if m.expiring > 0 {
 		pieces = append(pieces, lipgloss.NewStyle().Foreground(warning).Bold(true).Render(fmt.Sprintf("%s %d expiring", g.clock, m.expiring)))
-	}
-	if m.checking {
-		pieces = append(pieces, m.spinner.View()+subtleStyle.Render(" checking keyring"))
 	}
 
 	right := pieces[0]
@@ -160,8 +144,8 @@ func (m model) renderEmpty() string {
 		layouts[2] = [3]bool{false, true, false} // the error itself matters more than the advice
 	} else {
 		head = []string{lipgloss.NewStyle().Bold(true).Foreground(accent).Render("Welcome to Pandora")}
-		para = wrap("Secret values live in your operating system's keyring (" + backendName() + "), encrypted with your master password. " +
-			"Names, categories and notes are kept encrypted in a local vault file; Pandora never uses the network.")
+		para = wrap("Your secrets live in an encrypted vault file on this computer, protected by your master password. " +
+			"Names, notes and values are all encrypted; Pandora never uses the network.")
 		cta = []string{textStyle.Bold(true).Render("Press " + keyStyle.Render(m.keys.first("new")) + " to add your first secret")}
 	}
 	art := strings.Split(lipgloss.NewStyle().Foreground(accent).Render(vaultArt()), "\n")
@@ -352,10 +336,6 @@ func (m model) detailCard(w, h int) (string, boxRect) {
 	messageStyle := subtleStyle
 	revealing := false
 	switch {
-	case m.orphans[meta.Title]:
-		icon, borderColor, hint = g.orphan, danger, ""
-		msg := fmt.Sprintf("Value missing from the keyring — press %s to set it", m.keys.first("edit"))
-		message, messageStyle, minValue = &msg, lipgloss.NewStyle().Foreground(danger), 2
 	case m.revealed(meta.Title):
 		if m.revealErr != nil {
 			msg := fmt.Sprintf("✗ %v", m.revealErr)
@@ -514,11 +494,7 @@ func (m model) renderAuth() string {
 
 	var b strings.Builder
 	if m.mode == modeSetup {
-		heading := "Create a master password"
-		if m.migrating {
-			heading = fmt.Sprintf("Migrate %s to an encrypted vault", count(m.legacyN))
-		}
-		b.WriteString(titleStyle.Render(heading) + "\n\n")
+		b.WriteString(titleStyle.Render("Create a master password") + "\n\n")
 		b.WriteString(subtleStyle.Render(fmt.Sprintf("At least %d characters. It cannot be recovered.", store.MinPasswordLen)) + "\n\n")
 		b.WriteString(field(0, "Password", m.pwInput) + "\n")
 		b.WriteString(field(1, "Repeat", m.pwConfirm))
@@ -765,9 +741,6 @@ func (m model) renderHelp() string {
 		keys = [][2]string{{"tab", "next field"}, {"enter", "next"}, {"ctrl+r", revealLabel(m.pwShow)}, {"ctrl+c", "quit"}}
 		if m.pwField == 1 {
 			keys[1][1] = "create"
-			if m.migrating {
-				keys[1][1] = "migrate"
-			}
 		}
 	default:
 		if len(m.list.Items()) == 0 {

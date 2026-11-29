@@ -32,12 +32,15 @@ func (a *app) warnEnv(name string) {
 
 // unlock makes the vault usable: it asks for the master password (or reads it
 // from PANDORA_MASTER_PASSWORD when there is no terminal) and, on the very
-// first run, creates the vault, migrating a plain-text store from an older
-// version. It is a no-op when the vault is already unlocked. Once the vault is
-// open it applies the settings that store behaviour depends on (history depth,
-// audit log) from config.json.
+// first run, creates the vault. Data from Pandora 0.7 or earlier is refused
+// with the steps to carry it over. It is a no-op when the vault is already
+// unlocked. Once the vault is open it applies the settings that store
+// behaviour depends on (history depth, audit log) from config.json.
 func (a *app) unlock() error {
 	if !store.IsUnlocked() {
+		if err := store.CheckOldData(); err != nil {
+			return err
+		}
 		var err error
 		if store.Exists() {
 			err = a.unlockExisting()
@@ -106,27 +109,14 @@ func (a *app) createVault() error {
 	if !a.isTTY() {
 		return errors.New("no vault yet: run pandora in a terminal to create one")
 	}
-	migrating := store.LegacyExists()
 	fmt.Fprintln(a.err, "Choose a password you will remember: it cannot be recovered. 'pandora export --values' makes a backup.")
 	for attempt := 1; attempt <= maxPasswordAttempts; attempt++ {
 		pw, err := a.newPassword("New master password: ")
 		if err == nil {
-			if migrating {
-				err = store.MigrateLegacy(pw)
-			} else {
-				err = store.Create(pw)
-			}
+			err = store.Create(pw)
 		}
-		var cleanup *store.CleanupError
 		switch {
-		case err == nil, errors.As(err, &cleanup):
-			if cleanup != nil {
-				fmt.Fprintf(a.err, "pandora: warning: %v\n", cleanup)
-			}
-			if migrating {
-				items, _ := store.LoadMetadata()
-				fmt.Fprintf(a.err, "Migrated %d secrets to the encrypted vault.\n", len(items))
-			}
+		case err == nil:
 			return nil
 		case errors.Is(err, store.ErrPasswordTooShort), errors.Is(err, errPasswordMismatch):
 			fmt.Fprintf(a.err, "%v\n", err)
@@ -138,9 +128,9 @@ func (a *app) createVault() error {
 }
 
 // cmdPasswd changes the master password. By default the data key stays the
-// same, so the values in the keyring remain valid; with --rotate-key a fresh
-// data key replaces it and every value is re-encrypted, which also locks out
-// anyone holding an old copy of vault.json and its old password.
+// same and only its wrapping changes; with --rotate-key a fresh data key
+// replaces it and every secret is sealed again, which also locks out anyone
+// holding an old copy of vault.json and its old password.
 func (a *app) cmdPasswd(args []string) error {
 	fs := flag.NewFlagSet("passwd", flag.ContinueOnError)
 	rotate := fs.Bool("rotate-key", false, "also replace the data key and re-encrypt every value")

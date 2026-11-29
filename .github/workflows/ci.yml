@@ -38,24 +38,6 @@ jobs:
         with:
           go-version-file: go.mod
 
-  # Runs the store against a real Secret Service (gnome-keyring) in a throwaway
-  # D-Bus session (see internal/store/integration_test.go).
-  keyring-linux:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
-        with:
-          go-version-file: go.mod
-      - name: Install gnome-keyring
-        run: sudo apt-get update && sudo apt-get install -y gnome-keyring dbus-x11
-      - name: Test against the real keyring
-        run: |
-          dbus-run-session -- sh -c '
-            eval "$(printf "ci" | gnome-keyring-daemon --unlock --components=secrets)"
-            PANDORA_INTEGRATION=1 go test -tags integration -run TestRealKeyring -v ./internal/store
-          '
-
   # Dry run of the release build so a broken .goreleaser.yaml is caught in PRs.
   release-snapshot:
     runs-on: ubuntu-latest

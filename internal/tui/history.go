@@ -97,14 +97,14 @@ func (m model) updateHistory(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		m.notify(fmt.Sprintf("✓ Restored the value replaced on %s", replaced), false)
-		return m, m.startOrphanCheck()
+		return m, nil
 	}
 	return m, nil
 }
 
 // renderHistory is the previous-values dialog: the title, one row per
 // version, the chosen version's value (hidden until r), and a reminder that
-// old values stay in the keyring. Its height is historyRows()+7 plus the
+// old values stay in the vault. Its height is historyRows()+7 plus the
 // border and padding, which placeModal completes with the key hints.
 func (m model) renderHistory() string {
 	h := m.hist
@@ -136,14 +136,14 @@ func (m model) renderHistory() string {
 		}
 		value = textStyle.Render(truncate(first, inner))
 	}
-	lines = append(lines, "", value, subtleStyle.Render(truncate("Previous values stay encrypted in the keyring.", inner)))
+	lines = append(lines, "", value, subtleStyle.Render(truncate("Previous values stay encrypted in the vault.", inner)))
 	return modalStyle.Width(m.modalWidth()).Render(lipgloss.JoinVertical(lipgloss.Left, lines...))
 }
 
-// deleteNote is the line under the delete confirmation: what is removed from the keyring.
+// deleteNote is the line under the delete confirmation: what is deleted with the secret.
 func deleteNote(previous int) string {
 	if previous == 0 {
-		return "Its value is removed from the OS keyring. This cannot be undone."
+		return "Its value is deleted from the vault. This cannot be undone."
 	}
-	return fmt.Sprintf("Its value and its %d previous values are removed from the OS keyring. This cannot be undone.", previous)
+	return fmt.Sprintf("Its value and its %d previous values are deleted from the vault. This cannot be undone.", previous)
 }

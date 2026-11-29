@@ -106,16 +106,14 @@ type model struct {
 	pwShow             bool // typed text is visible (ctrl+r)
 	unlocking          bool
 	unlockErr          string
-	migrating          bool // setup converts an older plain-text store
-	legacyN            int  // secrets in that store, for the heading
 
 	statusMsg  string
 	statusErr  bool
 	toastUntil time.Time
 
 	// Per-item reveal: only revealTitle's value is shown, until revealUntil.
-	// revealValue is read once when revealing and dropped on hide, so a long
-	// value is not fetched from the keyring on every frame.
+	// revealValue is read once when revealing and dropped on hide, so the
+	// vault is not decrypted again on every frame.
 	revealTitle string
 	revealValue string
 	revealErr   error
@@ -145,10 +143,7 @@ type model struct {
 	loadErr    string
 	stamp      store.Stamp // vault version the list was last loaded from
 
-	// Orphan detection (metadata entries whose keyring value is missing).
-	orphans  map[string]bool
-	checking bool
-	spinner  spinner.Model
+	spinner spinner.Model // shown while the master password is checked
 
 	// Form. inputs[fieldSecret] is unused: the secret is a multi-line textarea
 	// (secret), masked unless secretShown, because textinput cannot hold newlines.
@@ -250,7 +245,6 @@ func New() tea.Model {
 		if reloadErr != nil {
 			m.notify(fmt.Sprintf("✗ Could not load secrets: %v", reloadErr), true)
 		}
-		m.checking = m.total > 0
 		if reloadErr == nil && warning != "" {
 			m.notify(warning, true)
 		}
@@ -261,8 +255,6 @@ func New() tea.Model {
 	default:
 		m.mode = modeSetup
 		m.cfgWarn = warning
-		m.migrating = store.LegacyExists()
-		m.legacyN = store.LegacyCount()
 		m.focusPassword(0)
 	}
 	return m
@@ -350,11 +342,7 @@ func charsetIndex(key string) int {
 }
 
 func (m model) Init() tea.Cmd {
-	cmds := []tea.Cmd{tickCmd()}
-	if m.checking {
-		cmds = append(cmds, m.spinner.Tick, checkOrphans(m.titles()))
-	}
-	return tea.Batch(cmds...)
+	return tickCmd()
 }
 
 var zeroTime time.Time
@@ -363,36 +351,6 @@ type tickMsg time.Time
 
 func tickCmd() tea.Cmd {
 	return tea.Tick(time.Second, func(t time.Time) tea.Msg { return tickMsg(t) })
-}
-
-// orphanMsg carries the titles whose keyring value is missing.
-type orphanMsg struct{ missing map[string]bool }
-
-// checkOrphans reads each value from the keyring off the UI thread (some
-// backends are slow or prompt) and reports the ones that are not there.
-func checkOrphans(titles []string) tea.Cmd {
-	return func() tea.Msg {
-		missing := map[string]bool{}
-		for _, t := range titles {
-			if _, err := store.GetSecretValue(t); store.IsValueMissing(err) {
-				missing[t] = true
-			}
-		}
-		return orphanMsg{missing}
-	}
-}
-
-// titles returns every secret's title, regardless of the category filter.
-func (m model) titles() []string {
-	metas, err := store.LoadMetadata()
-	if err != nil {
-		return nil
-	}
-	out := make([]string, len(metas))
-	for i, meta := range metas {
-		out[i] = meta.Title
-	}
-	return out
 }
 
 // notify shows msg as a toast (browse mode) or inline status (forms).
@@ -450,7 +408,7 @@ func (m model) textLines() int {
 }
 
 func (m model) delegate() rowDelegate {
-	return rowDelegate{compact: m.compact, orphans: m.orphans, now: m.nowOr, soonDays: m.cfg.ExpiryWarnDays}
+	return rowDelegate{compact: m.compact, now: m.nowOr, soonDays: m.cfg.ExpiryWarnDays}
 }
 
 // reload re-reads the metadata file into the list, applying the category

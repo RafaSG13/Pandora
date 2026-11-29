@@ -1,9 +1,8 @@
 //go:build ignore
 
-// Command pandora-demo runs the Pandora interface on a throwaway vault and an
-// in-memory keyring, seeded with fake secrets. scripts/screenshots/record.sh
-// uses it to regenerate the README images; it never touches your real vault or
-// OS keyring.
+// Command pandora-demo runs the Pandora interface on a throwaway vault seeded
+// with fake secrets. scripts/screenshots/record.sh uses it to regenerate the
+// README images; it never touches your real vault.
 package main
 
 import (
@@ -13,7 +12,6 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/zalando/go-keyring"
 
 	"github.com/RafaSG13/Pandora/internal/config"
 	"github.com/RafaSG13/Pandora/internal/store"
@@ -42,7 +40,6 @@ func setup(dir string) error {
 	os.Setenv("HOME", dir)
 	os.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, ".config"))
 	os.Setenv("AppData", dir)
-	keyring.MockInit()
 
 	p, err := config.Path()
 	if err != nil {

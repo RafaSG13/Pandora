@@ -146,27 +146,6 @@ func TestRestoreRejectsBadVersionsAndChangesNothing(t *testing.T) {
 	}
 }
 
-func TestRestoreFailsCleanlyWhenThatValueIsGone(t *testing.T) {
-	withHistory(t)
-	dropEntries(t, "k", 1)
-	code, _, stderr := harness{}.run(t, "restore", "k")
-	if code != 1 || !strings.Contains(stderr, "missing from the keyring") || !strings.Contains(stderr, "doctor") {
-		t.Errorf("exit %d, stderr %q", code, stderr)
-	}
-	if _, out, _ := (harness{}).run(t, "get", "k"); out != "v3\n" {
-		t.Errorf("current value changed to %q", out)
-	}
-}
-
-// dropEntries removes keyring entries behind the vault's back: back 0 is the
-// current value, 1 the newest previous one.
-func dropEntries(t *testing.T, title string, back int) {
-	t.Helper()
-	if err := store.DropEntriesForTests(title, back); err != nil {
-		t.Fatal(err)
-	}
-}
-
 func TestImportOverwriteKeepsTheReplacedValueAsAVersion(t *testing.T) {
 	isolate(t)
 	t.Cleanup(func() { store.SetHistoryDepth(0) })
@@ -193,60 +172,5 @@ func TestImportOverwriteKeepsTheReplacedValueAsAVersion(t *testing.T) {
 	}
 	if infos, _ := store.Versions("tok"); len(infos) != 0 {
 		t.Errorf("history_depth 0 still leaves %d versions (the existing one is pruned on change)", len(infos))
-	}
-}
-
-func TestDoctorReportsAndRemovesMissingPreviousValues(t *testing.T) {
-	withHistory(t)
-	dropEntries(t, "k", 2) // v1
-	code, stdout, stderr := harness{}.run(t, "doctor")
-	if code != 1 || !strings.Contains(stdout, "1 previous values are missing") || !strings.Contains(stdout, "k (version -2)") || !strings.Contains(stderr, "--fix") {
-		t.Fatalf("exit %d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
-	}
-	code, stdout, _ = harness{}.run(t, "doctor", "--fix", "-y")
-	if code != 0 || !strings.Contains(stdout, "Removed 0 metadata entries and 1 previous values") {
-		t.Fatalf("fix: exit %d, stdout:\n%s", code, stdout)
-	}
-	if infos, _ := store.Versions("k"); len(infos) != 1 {
-		t.Errorf("versions after cleanup = %d, want 1", len(infos))
-	}
-	if code, stdout, _ := (harness{}).run(t, "doctor"); code != 0 || !strings.Contains(stdout, "OK: every entry has a value") {
-		t.Errorf("second doctor: exit %d, stdout:\n%s", code, stdout)
-	}
-}
-
-func TestDoctorKeepsAnEntryWhoseOtherValuesCanStillBeRestored(t *testing.T) {
-	withHistory(t)
-	dropEntries(t, "k", 0)
-	code, stdout, _ := harness{}.run(t, "doctor")
-	if code != 1 || !strings.Contains(stdout, "k (has 2 previous values") {
-		t.Fatalf("exit %d, stdout:\n%s", code, stdout)
-	}
-	code, _, stderr := harness{}.run(t, "doctor", "--fix", "-y")
-	if code != 1 || !strings.Contains(stderr, "pandora restore") {
-		t.Errorf("fix: exit %d, stderr %q", code, stderr)
-	}
-	if got, _ := store.LoadMetadata(); len(got) != 1 {
-		t.Fatalf("doctor --fix removed an entry that could be restored: %+v", got)
-	}
-	if code, _, _ := (harness{}).run(t, "restore", "k"); code != 0 {
-		t.Fatal("restore failed")
-	}
-	if _, out, _ := (harness{}).run(t, "get", "k"); out != "v2\n" {
-		t.Errorf("after restore get = %q", out)
-	}
-}
-
-func TestDoctorStillRemovesEntriesWithNothingLeftToRestore(t *testing.T) {
-	withHistory(t)
-	dropEntries(t, "k", 0)
-	dropEntries(t, "k", 1)
-	dropEntries(t, "k", 2)
-	code, stdout, _ := harness{}.run(t, "doctor", "--fix", "-y")
-	if code != 0 || !strings.Contains(stdout, "Removed 1 metadata entries and 2 previous values") {
-		t.Fatalf("exit %d, stdout:\n%s", code, stdout)
-	}
-	if got, _ := store.LoadMetadata(); len(got) != 0 {
-		t.Errorf("entries left: %+v", got)
 	}
 }

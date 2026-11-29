@@ -12,7 +12,7 @@ import (
 	"filippo.io/age/armor"
 )
 
-// useVault switches to the vault in dir (creating it), keeping the mock keyring.
+// useVault switches to the vault in dir, creating it if needed.
 func useVault(t *testing.T, dir string) {
 	t.Helper()
 	t.Setenv("HOME", dir)
@@ -36,7 +36,7 @@ type machines struct{ a, b, c string }
 // names A "desktop"), plus an empty C. It leaves A active.
 func pair(t *testing.T) (m machines, keyA, keyB string) {
 	t.Helper()
-	setup(t) // A (fresh mock keyring)
+	setup(t) // A
 	m = machines{a: t.TempDir(), b: t.TempDir(), c: t.TempDir()}
 	// setup created A in the HOME it set; move A to m.a to have a path for it.
 	Lock()

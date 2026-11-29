@@ -12,18 +12,18 @@ import (
 var ErrBusy = errors.New("vault is busy: another Pandora process is writing to it")
 
 // lockTimeout bounds the wait for the write lock; lockPoll is the retry step.
-// Writers hold the lock for a few keyring calls, so a wait this long means a
-// stuck process. Tests shorten the timeout.
+// Writers hold the lock for one read, encrypt and write of the vault file, so
+// a wait this long means a stuck process. Tests shorten the timeout.
 var (
 	lockTimeout = 10 * time.Second
 	lockPoll    = 20 * time.Millisecond
 )
 
 // lockVault takes the exclusive advisory lock that serialises every
-// load-modify-write cycle on the vault (and the keyring writes that go with
-// it), across goroutines and across processes. The lock is an OS file lock
-// (flock / LockFileEx) on vault.lock next to the vault, so a crashed process
-// releases it automatically; the file itself is never removed. Readers do not
+// load-modify-write cycle on the vault, across goroutines and across
+// processes. The lock is an OS file lock (flock / LockFileEx) on vault.lock
+// next to the vault, so a crashed process releases it automatically; the
+// file itself is never removed. Readers do not
 // lock: the vault file is replaced atomically, so they always see a complete
 // version.
 //

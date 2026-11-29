@@ -3,12 +3,15 @@ package store
 import (
 	"bytes"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
+	"strings"
 	"sync"
 	"unicode"
 	"unicode/utf8"
@@ -42,16 +45,25 @@ var (
 	ErrVaultCorrupt = errors.New("vault file is corrupt")
 	// errNewerVault marks a vault written by a newer Pandora: never "repaired".
 	errNewerVault = errors.New("unsupported vault version")
+	// ErrOldVault is returned for a vault written by Pandora 0.7 or earlier,
+	// which kept the values in the OS keyring. This version neither reads nor
+	// changes it; CheckOldData words the way across.
+	ErrOldVault = errors.New("the vault was made by Pandora 0.7 or earlier, which this version cannot read (nothing was changed)")
 )
 
 const (
-	vaultVersion = 2
+	vaultVersion = 3
 	vaultKDF     = "argon2id"
 	aadKey       = "pandora-v2-key"
-	aadMeta      = "pandora-v2-meta"
-	valuePrefix  = "pv2:"
-	keyLen       = chacha20poly1305.KeySize
-	saltLen      = 16
+	aadManifest  = "pandora-v3-manifest"
+	// aadRecordPrefix plus the record ID is the AAD of a sealed record, so a
+	// ciphertext cannot be moved to another ID.
+	aadRecordPrefix = "pandora-v3-record\x00"
+	// recordPad is the block a record's JSON is padded to before sealing, so
+	// the ciphertext size only bounds the length of the value.
+	recordPad = 256
+	keyLen    = chacha20poly1305.KeySize
+	saltLen   = 16
 )
 
 // kdfParams are the Argon2id settings stored in vault.json. They are read from
@@ -71,27 +83,32 @@ var defaultKDF = kdfParams{Alg: vaultKDF, Time: 3, MemoryKiB: 64 * 1024, Threads
 // Tests only: never call it from production code.
 func FastKDFForTests() { defaultKDF = kdfParams{Alg: vaultKDF, Time: 1, MemoryKiB: 8, Threads: 1} }
 
-// vaultFile is the on-disk form of vault.json. WrappedKey and Data are
-// nonce(24) || ciphertext.
+// vaultFile is the on-disk form of vault.json. WrappedKey, every record and
+// the manifest are nonce(24) || ciphertext. Records maps each record ID to its
+// sealed record; json writes the map sorted, one record per line, so a change
+// to one secret changes one line (and the manifest).
 type vaultFile struct {
-	Version    int       `json:"version"`
-	KDF        kdfParams `json:"kdf"`
-	WrappedKey []byte    `json:"wrapped_key"`
-	Data       []byte    `json:"data"`
+	Version    int               `json:"version"`
+	KDF        kdfParams         `json:"kdf"`
+	WrappedKey []byte            `json:"wrapped_key"`
+	Records    map[string][]byte `json:"records"`
+	// Manifest is the sealed list of record IDs and the SHA-256 of each sealed
+	// record: without it a record could be deleted, or an older copy of it put
+	// back, without the AEAD noticing.
+	Manifest []byte `json:"manifest"`
 	// Sharing is the encrypted share identity and trusted peers (share.go);
 	// absent until first needed.
 	Sharing []byte `json:"sharing,omitempty"`
-	// Pending lists keyring entries a key rotation still has to remove
-	// (pending.go), sealed under the data key; absent when there are none.
-	Pending []byte `json:"pending,omitempty"`
 }
 
-// record is one secret in the encrypted metadata: SecretMeta plus the opaque
-// ID that is the keyring account of its value.
+// record is one secret: its metadata, current value and previous values. ID
+// is its key in vaultFile.Records; it never changes.
 type record struct {
-	ID string `json:"id"`
-	// Chunks is how many keyring entries hold the value; absent means one.
-	Chunks int `json:"chunks,omitempty"`
+	ID    string `json:"-"`
+	Value string `json:"value"`
+	// Added is when the record was created (Unix nanoseconds): it keeps the
+	// order secrets were added in among those with the same Created date.
+	Added int64 `json:"added,omitempty"`
 	// History holds the previous values, newest first (see history.go).
 	History []version `json:"history,omitempty"`
 	SecretMeta
@@ -111,6 +128,32 @@ func vaultPath() (string, error) {
 		return "", err
 	}
 	return filepath.Join(dir, "pandora", "vault.json"), nil
+}
+
+// CheckOldData returns an error wrapping ErrOldVault, with the steps to carry
+// the secrets over, when the vault folder holds data from Pandora 0.7 or
+// earlier: a version 2 vault.json, or a pre-0.2 metadata.json without a
+// vault. Anything else, a damaged vault included, is left to the normal
+// paths and yields nil. Nothing is changed.
+func CheckOldData() error {
+	p, err := vaultPath()
+	if err != nil {
+		return nil
+	}
+	raw, err := os.ReadFile(p)
+	old := false
+	switch {
+	case err == nil:
+		_, perr := parseVault(raw)
+		old = errors.Is(perr, ErrOldVault)
+	case os.IsNotExist(err):
+		_, serr := os.Stat(filepath.Join(filepath.Dir(p), "metadata.json"))
+		old = serr == nil
+	}
+	if !old {
+		return nil
+	}
+	return fmt.Errorf("%w. To keep your secrets: run 'pandora export --values -o FILE' with Pandora 0.7, move vault.json, vault.json.bak, audit.log and metadata.json (those that exist) out of %s, then run 'pandora import --values FILE' with this version", ErrOldVault, filepath.Dir(p))
 }
 
 // Exists reports whether a vault file is present.
@@ -237,7 +280,7 @@ func newVault(password string) (vaultFile, []byte, error) {
 	if err := checkPassword(password); err != nil {
 		return vaultFile{}, nil, err
 	}
-	p, err := newKDF()
+	parameters, err := newKDF()
 	if err != nil {
 		return vaultFile{}, nil, err
 	}
@@ -245,26 +288,77 @@ func newVault(password string) (vaultFile, []byte, error) {
 	if _, err := rand.Read(key); err != nil {
 		return vaultFile{}, nil, err
 	}
-	kek := deriveKEK(password, p)
+	kek := deriveKEK(password, parameters)
 	defer zero(kek)
 	wrapped, err := seal(kek, key, []byte(aadKey))
 	if err != nil {
 		return vaultFile{}, nil, err
 	}
-	vf := vaultFile{Version: vaultVersion, KDF: p, WrappedKey: wrapped}
-	if err := vf.setRecords(key, []record{}); err != nil {
+	vf := vaultFile{Version: vaultVersion, KDF: parameters, WrappedKey: wrapped}
+	if err := vf.setRecords(key, nil); err != nil {
 		return vaultFile{}, nil, err
 	}
 	return vf, key, nil
 }
 
+// aadRecord is the AAD of the record stored under id.
+func aadRecord(id string) []byte { return []byte(aadRecordPrefix + id) }
+
+// recordSum is the manifest entry of a sealed record.
+func recordSum(blob []byte) string {
+	s := sha256.Sum256(blob)
+	return hex.EncodeToString(s[:])
+}
+
+// padRecord pads a record's JSON with spaces (valid trailing JSON whitespace)
+// to a multiple of recordPad bytes.
+func padRecord(plain []byte) []byte {
+	n := max(recordPad, (len(plain)+recordPad-1)/recordPad*recordPad)
+	return append(plain, bytes.Repeat([]byte{' '}, n-len(plain))...)
+}
+
+// sealedAs reports whether blob is the record id sealed with exactly plain as
+// its content, so it can be kept instead of sealed again.
+func sealedAs(key []byte, id string, blob, plain []byte) bool {
+	if blob == nil {
+		return false
+	}
+	old, err := open(key, blob, aadRecord(id))
+	return err == nil && bytes.Equal(bytes.TrimRight(old, " "), plain)
+}
+
+// setRecords seals recs into vf and seals a new manifest. A record whose
+// content did not change keeps its sealed bytes, so a save rewrites only the
+// records it touched.
 func (vf *vaultFile) setRecords(key []byte, recs []record) error {
-	plain, err := json.Marshal(recs)
+	sealed := make(map[string][]byte, len(recs))
+	sums := make(map[string]string, len(recs))
+	for _, r := range recs {
+		if _, dup := sealed[r.ID]; dup || r.ID == "" {
+			return fmt.Errorf("record ID %q is empty or used twice", r.ID)
+		}
+		plain, err := json.Marshal(r)
+		if err != nil {
+			return err
+		}
+		blob := vf.Records[r.ID]
+		if !sealedAs(key, r.ID, blob, plain) {
+			if blob, err = seal(key, padRecord(plain), aadRecord(r.ID)); err != nil {
+				return err
+			}
+		}
+		sealed[r.ID], sums[r.ID] = blob, recordSum(blob)
+	}
+	list, err := json.Marshal(sums)
 	if err != nil {
 		return err
 	}
-	vf.Data, err = seal(key, plain, []byte(aadMeta))
-	return err
+	manifest, err := seal(key, list, []byte(aadManifest))
+	if err != nil {
+		return err
+	}
+	vf.Records, vf.Manifest = sealed, manifest
+	return nil
 }
 
 func readVault() (vaultFile, error) {
@@ -290,6 +384,8 @@ func parseVault(raw []byte) (vaultFile, error) {
 	switch {
 	case vf.Version > vaultVersion:
 		return vf, fmt.Errorf("%w %d", errNewerVault, vf.Version)
+	case vf.Version >= 1 && vf.Version < vaultVersion:
+		return vf, ErrOldVault
 	case vf.Version != vaultVersion:
 		return vf, fmt.Errorf("%w: unsupported vault version %d", ErrVaultCorrupt, vf.Version)
 	}
@@ -299,19 +395,53 @@ func parseVault(raw []byte) (vaultFile, error) {
 	return vf, nil
 }
 
-// records decrypts and decodes the secret records with the data key.
+// records checks the manifest, then decrypts and decodes every record with
+// the data key. They are ordered by creation date, then in the order they
+// were added.
 func (vf vaultFile) records(key []byte) ([]record, error) {
-	plain, err := open(key, vf.Data, []byte(aadMeta))
+	list, err := open(key, vf.Manifest, []byte(aadManifest))
 	if err != nil {
-		return nil, fmt.Errorf("%w: the data was modified or is damaged", ErrVaultCorrupt)
+		return nil, fmt.Errorf("%w: the manifest was modified or is damaged", ErrVaultCorrupt)
 	}
-	var recs []record
-	if err := json.Unmarshal(plain, &recs); err != nil {
+	var sums map[string]string
+	if err := json.Unmarshal(list, &sums); err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrVaultCorrupt, err)
 	}
-	if recs == nil {
-		recs = []record{}
+	if len(sums) != len(vf.Records) {
+		return nil, fmt.Errorf("%w: records were added or removed outside Pandora", ErrVaultCorrupt)
 	}
+	recs := make([]record, 0, len(vf.Records))
+	for id, blob := range vf.Records {
+		if sums[id] != recordSum(blob) {
+			return nil, fmt.Errorf("%w: a record was replaced outside Pandora", ErrVaultCorrupt)
+		}
+		plain, err := open(key, blob, aadRecord(id))
+		if err != nil {
+			return nil, fmt.Errorf("%w: a record was modified or is damaged", ErrVaultCorrupt)
+		}
+		var r record
+		if err := json.Unmarshal(plain, &r); err != nil {
+			return nil, fmt.Errorf("%w: %v", ErrVaultCorrupt, err)
+		}
+		r.ID = id
+		recs = append(recs, r)
+	}
+	sort.Slice(recs, func(i, j int) bool {
+		a, b := recs[i], recs[j]
+		if a.Created != b.Created {
+			return a.Created < b.Created
+		}
+		if a.Added != b.Added {
+			return a.Added < b.Added
+		}
+		if la, lb := strings.ToLower(a.Title), strings.ToLower(b.Title); la != lb {
+			return la < lb
+		}
+		if a.Title != b.Title {
+			return a.Title < b.Title
+		}
+		return a.ID < b.ID
+	})
 	return recs, nil
 }
 
@@ -405,8 +535,8 @@ func Unlock(password string) error {
 }
 
 // ChangePassword re-wraps the data key under newPw after verifying oldPw. The
-// data key itself is unchanged, so values already in the keyring stay valid;
-// the previous backup is replaced so it no longer holds the old wrapping.
+// data key itself is unchanged, so the records are not resealed; the previous
+// backup is replaced so it no longer holds the old wrapping.
 func ChangePassword(oldPw, newPw string) error {
 	release, err := lockVault()
 	if err != nil {
@@ -483,7 +613,7 @@ func openRecords(vf vaultFile, key []byte) ([]record, error) {
 	return recs, err
 }
 
-// saveRecords re-encrypts recs (fresh nonce) into the existing vault file.
+// saveRecords seals recs into the existing vault file (see setRecords).
 func saveRecords(recs []record) error {
 	key, err := currentKey()
 	if err != nil {
@@ -553,7 +683,7 @@ func writeFileAtomic(path string, data []byte) error { return replaceFile(path, 
 // contents as path+".bak".
 func replaceFile(path string, data []byte, keepBackup bool) error {
 	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0700); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
 	tmp, err := os.CreateTemp(dir, filepath.Base(path)+"-*.tmp")

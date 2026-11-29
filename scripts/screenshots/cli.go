@@ -2,9 +2,7 @@
 
 // Command pandora-cli-demo is a tiny pretend shell for recording the
 // command-line demo (assets/demo-cli.gif). It runs `pandora ...` lines
-// in-process against throwaway vaults and an in-memory keyring, so nothing
-// touches your real vault or OS keyring. A real keyring cannot be shared
-// between separate processes in a recording, hence the in-process shell.
+// in-process against throwaway vaults, so nothing touches your real vault.
 //
 // Two fake machines, "laptop" and "server", each have their own vault and
 // directory. `ssh server` switches to the server, `exit` comes back, and
@@ -20,8 +18,6 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
-
-	"github.com/zalando/go-keyring"
 
 	"github.com/RafaSG13/Pandora/internal/cli"
 	"github.com/RafaSG13/Pandora/internal/store"
@@ -76,7 +72,6 @@ func enter(machine string) error {
 }
 
 func setup() error {
-	keyring.MockInit()
 	for _, name := range []string{"laptop", "server"} {
 		d := dir(name)
 		if err := os.MkdirAll(d, 0o700); err != nil {

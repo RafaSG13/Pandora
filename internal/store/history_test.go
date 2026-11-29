@@ -8,8 +8,6 @@ import (
 	"reflect"
 	"strings"
 	"testing"
-
-	"github.com/zalando/go-keyring"
 )
 
 // setupHistory is setup with history enabled to depth.
@@ -47,7 +45,6 @@ func versionValues(t *testing.T, title string) []string {
 func TestUpdateKeepsPreviousValuesUpToTheDepth(t *testing.T) {
 	setupHistory(t, 2)
 	mustSave(t, "k", "X", "v1")
-	first := recOf(t, "k")
 	update(t, "k", "v2")
 	update(t, "k", "v3")
 	update(t, "k", "v4")
@@ -58,9 +55,6 @@ func TestUpdateKeepsPreviousValuesUpToTheDepth(t *testing.T) {
 	if got := versionValues(t, "k"); !reflect.DeepEqual(got, []string{"v3", "v2"}) {
 		t.Errorf("history = %q, want [v3 v2] newest first", got)
 	}
-	if entryExists(first, 0) {
-		t.Error("the value pruned past the depth is still in the keyring")
-	}
 	infos, _ := Versions("k")
 	if len(infos) != 2 || infos[0].Replaced == "" {
 		t.Errorf("versions = %+v, want two with a replaced date", infos)
@@ -70,9 +64,8 @@ func TestUpdateKeepsPreviousValuesUpToTheDepth(t *testing.T) {
 func TestUpdateWithHistoryDisabledDropsTheOldValue(t *testing.T) {
 	setupHistory(t, 0)
 	mustSave(t, "k", "X", "v1")
-	first := recOf(t, "k")
 	update(t, "k", "v2")
-	if entryExists(first, 0) || len(versionValues(t, "k")) != 0 {
+	if len(versionValues(t, "k")) != 0 || len(recOf(t, "k").History) != 0 {
 		t.Error("history is disabled but the old value was kept")
 	}
 }
@@ -80,13 +73,9 @@ func TestUpdateWithHistoryDisabledDropsTheOldValue(t *testing.T) {
 func TestSettingTheSameValueCreatesNoVersion(t *testing.T) {
 	setupHistory(t, 3)
 	mustSave(t, "k", "X", "v1")
-	id := recOf(t, "k").ID
 	update(t, "k", "v1")
 	if got := versionValues(t, "k"); len(got) != 0 {
 		t.Errorf("history = %q after saving an unchanged value", got)
-	}
-	if recOf(t, "k").ID != id {
-		t.Error("an unchanged value was rewritten under a new keyring entry")
 	}
 }
 
@@ -105,29 +94,19 @@ func TestMetadataChangesAndRenamesKeepTheHistory(t *testing.T) {
 	}
 }
 
-func TestDeleteRemovesEveryVersionIncludingChunks(t *testing.T) {
+func TestDeleteRemovesEveryVersion(t *testing.T) {
 	setupHistory(t, 3)
-	big := pemLike(5000) // several keyring entries
-	mustSave(t, "k", "X", big)
+	mustSave(t, "k", "X", "v1")
 	update(t, "k", "v2")
-	update(t, "k", "v3")
-	r := recOf(t, "k")
-	entries := []record{{ID: r.ID, Chunks: r.Chunks}}
-	for _, v := range r.History {
-		entries = append(entries, v.asRecord())
-	}
-	if len(entries) != 3 || entries[2].chunkCount() < 3 {
-		t.Fatalf("setup: entries %+v", entries)
-	}
+	mustSave(t, "other", "X", "o")
 	if err := DeleteSecret("k"); err != nil {
 		t.Fatal(err)
 	}
-	for _, e := range entries {
-		for k := range e.chunkCount() {
-			if entryExists(e, k) {
-				t.Errorf("entry %s chunk %d survived the delete", e.ID, k)
-			}
-		}
+	if _, err := GetVersion("k", 1); !errors.Is(err, ErrNotFound) {
+		t.Errorf("GetVersion after delete = %v, want ErrNotFound", err)
+	}
+	if n := len(readVaultFile(t).Records); n != 1 {
+		t.Errorf("vault holds %d records, want only the other secret", n)
 	}
 }
 
@@ -150,20 +129,11 @@ func TestLongValuesRestoreFromHistoryIntact(t *testing.T) {
 	}
 }
 
-func TestRestoreVersionSwapsAndTouchesOnlyTheVault(t *testing.T) {
+func TestRestoreVersionSwapsAndCanBeUndone(t *testing.T) {
 	setupHistory(t, 3)
 	mustSave(t, "k", "X", "v1")
 	update(t, "k", "v2")
 	update(t, "k", "v3")
-	before := recOf(t, "k")
-	ids := func(r record) []string {
-		out := []string{r.ID}
-		for _, v := range r.History {
-			out = append(out, v.ID)
-		}
-		return out
-	}
-	allBefore := ids(before)
 
 	if err := RestoreVersion("k", 2); err != nil { // v1
 		t.Fatal(err)
@@ -174,21 +144,7 @@ func TestRestoreVersionSwapsAndTouchesOnlyTheVault(t *testing.T) {
 	if got := versionValues(t, "k"); !reflect.DeepEqual(got, []string{"v3", "v2"}) {
 		t.Errorf("history = %q, want [v3 v2]: the replaced value goes on top", got)
 	}
-	after := ids(recOf(t, "k"))
-	if len(after) != len(allBefore) {
-		t.Fatalf("entry count changed: %v -> %v", allBefore, after)
-	}
-	for _, id := range after {
-		found := false
-		for _, b := range allBefore {
-			found = found || id == b
-		}
-		if !found {
-			t.Errorf("restore created a keyring entry %s", id)
-		}
-	}
 
-	// The restore is itself undoable.
 	if err := RestoreVersion("k", 1); err != nil { // v3
 		t.Fatal(err)
 	}
@@ -216,14 +172,6 @@ func TestRestoreVersionRefusesWithoutChangingAnything(t *testing.T) {
 	if err := RestoreVersion("nope", 1); !errors.Is(err, ErrNotFound) {
 		t.Errorf("unknown title: %v", err)
 	}
-
-	prev := recOf(t, "k").History[0]
-	if err := keyring.Delete(ServiceName, prev.ID); err != nil {
-		t.Fatal(err)
-	}
-	if err := RestoreVersion("k", 1); !errors.Is(err, keyring.ErrNotFound) {
-		t.Errorf("missing value: err = %v, want keyring.ErrNotFound", err)
-	}
 	if !bytes.Equal(snapshot(), before) {
 		t.Error("a refused restore rewrote the vault")
 	}
@@ -235,31 +183,11 @@ func TestLoweringTheDepthPrunesOnTheNextChange(t *testing.T) {
 	update(t, "k", "v2")
 	update(t, "k", "v3")
 	update(t, "k", "v4")
-	r := recOf(t, "k")
-	oldest := r.History[2]
 
 	SetHistoryDepth(1)
 	update(t, "k", "v5")
 	if got := versionValues(t, "k"); !reflect.DeepEqual(got, []string{"v4"}) {
 		t.Errorf("history = %q, want [v4]", got)
-	}
-	if entryExists(oldest.asRecord(), 0) {
-		t.Error("a pruned version is still in the keyring")
-	}
-}
-
-func TestUpdatingARecordWhoseValueIsGoneDoesNotKeepIt(t *testing.T) {
-	setupHistory(t, 3)
-	mustSave(t, "k", "X", "v1")
-	if err := keyring.Delete(ServiceName, recOf(t, "k").ID); err != nil {
-		t.Fatal(err)
-	}
-	update(t, "k", "v2")
-	if got := versionValues(t, "k"); len(got) != 0 {
-		t.Errorf("a missing value became a version: %q", got)
-	}
-	if got, _ := GetSecretValue("k"); got != "v2" {
-		t.Errorf("current = %q", got)
 	}
 }
 
@@ -267,7 +195,6 @@ func TestFailedVaultWriteLeavesTheOldValueAndHistoryUntouched(t *testing.T) {
 	setupHistory(t, 3)
 	mustSave(t, "k", "X", "v1")
 	update(t, "k", "v2")
-	before := recOf(t, "k")
 	readOnlyVaultDir(t)
 
 	v3 := "v3"
@@ -279,9 +206,6 @@ func TestFailedVaultWriteLeavesTheOldValueAndHistoryUntouched(t *testing.T) {
 	}
 	if got := versionValues(t, "k"); !reflect.DeepEqual(got, []string{"v1"}) {
 		t.Errorf("history = %q", got)
-	}
-	if !entryExists(before, 0) || !entryExists(before.History[0].asRecord(), 0) {
-		t.Error("a failed update removed entries the vault still refers to")
 	}
 }
 
@@ -315,44 +239,11 @@ func TestVersionCountsListsOnlySecretsWithHistory(t *testing.T) {
 	}
 }
 
-func TestMissingVersionsAreReportedAndDropped(t *testing.T) {
-	setupHistory(t, 3)
-	mustSave(t, "k", "X", "v1")
-	update(t, "k", "v2")
-	update(t, "k", "v3")
-	r := recOf(t, "k")
-	if err := keyring.Delete(ServiceName, r.History[1].ID); err != nil { // v1
-		t.Fatal(err)
-	}
-
-	if cur, err := MissingValues(); err != nil || len(cur) != 0 {
-		t.Errorf("MissingValues = %v, %v: only previous values are gone", cur, err)
-	}
-	got, err := MissingVersions()
-	if err != nil || !reflect.DeepEqual(got, []MissingVersion{{"k", 2}}) {
-		t.Fatalf("MissingVersions = %v, %v", got, err)
-	}
-	n, err := DropMissingVersions()
-	if err != nil || n != 1 {
-		t.Fatalf("DropMissingVersions = %d, %v", n, err)
-	}
-	if got := versionValues(t, "k"); !reflect.DeepEqual(got, []string{"v2"}) {
-		t.Errorf("history after cleanup = %q", got)
-	}
-	if n, _ := DropMissingVersions(); n != 0 {
-		t.Errorf("second cleanup removed %d", n)
-	}
-}
-
-// Old vaults have no history and a record without it must stay byte-compatible.
+// A record without previous values must not carry the field.
 func TestHistoryFieldIsOmittedWhenEmpty(t *testing.T) {
 	raw, err := json.Marshal(record{ID: "abc", SecretMeta: SecretMeta{Title: "t"}})
 	if err != nil || strings.Contains(string(raw), "history") {
 		t.Errorf("marshalled record %s (%v) must not mention history", raw, err)
-	}
-	var old record
-	if err := json.Unmarshal([]byte(`{"id":"abc","title":"t","category":"c","created":"2026-01-02"}`), &old); err != nil || len(old.History) != 0 {
-		t.Errorf("old record: %+v, %v", old, err)
 	}
 	setupHistory(t, 3)
 	mustSave(t, "plain", "X", "v")

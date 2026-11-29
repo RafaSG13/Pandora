@@ -13,24 +13,23 @@ Pandora is designed to **reduce accidental exposure**, not to defend against a c
 | Adversary | In scope? | Outcome |
 | --------- | --------- | ------- |
 | Someone who **sees your screen** (shoulder surfing, screen sharing, recordings) | Yes | Values are masked until revealed and hide again after 10 s or when you move. |
-| **Shell history, dotfiles, notes apps, git** | Yes | Secrets live in an encrypted vault and a keyring, not in `.bashrc`, `.env` files or notes. |
-| Someone with a **copy of your disk or backups** (stolen laptop, cloud backup of the config directory) | Yes | `vault.json` is ciphertext. Without the master password they see no titles and no values. Offline guessing is slowed by Argon2id (64 MiB, 3 passes). |
-| Someone who can **read your keyring entries** but not your vault password | Yes | Entries are opaque: a random ID as the account name, an encrypted blob as the value. |
+| **Shell history, dotfiles, notes apps, git** | Yes | Secrets live in an encrypted vault file, not in `.bashrc`, `.env` files or notes. |
+| Someone with a **copy of your disk or backups** (stolen laptop, cloud backup of the config directory) | Yes | `vault.json` holds everything, values included, as ciphertext. Without the master password they see no titles and no values, but they can guess the password offline, slowed only by Argon2id (64 MiB, 3 passes). A strong master password is the real protection. |
 | A **clipboard history manager** | Partly | Copies are marked as concealed on macOS, Windows and Wayland (`wl-copy --sensitive`, needs `wl-clipboard`). A tool that ignores the marker still records them. X11 has no such convention. |
 | **Another machine** you share secrets with | Partly | Shares are signed by the sender and encrypted for the recipient. See [Sharing](sharing.md). |
-| **Malware or another process running as your user** | **No** | It can read the keyring (subject to OS prompts) and log your keystrokes. On Linux Pandora is non-dumpable, so `/proc/<pid>/{mem,environ}` and same-user ptrace are refused, and on every Unix core dumps are disabled; macOS and Windows have no such protection here. |
+| **Malware or another process running as your user** | **No** | It can copy `vault.json` and log your keystrokes, including the master password. On Linux Pandora is non-dumpable, so `/proc/<pid>/{mem,environ}` and same-user ptrace are refused, and on every Unix core dumps are disabled; macOS and Windows have no such protection here. |
 | An attacker with **root or physical access to an unlocked session** | **No** | Out of scope. |
 | An attacker who can **modify the Pandora binary** | **No** | Verify downloads with `gh attestation verify` (build provenance) and against `checksums.txt`. The binaries are not code-signed by Apple or Microsoft. |
 
 ## What Pandora does
 
-- Requires a master password to see anything, and keeps values in the OS keyring instead of files.
+- Requires a master password to see anything, and keeps every value in one encrypted vault file.
 - Masks values on screen until revealed.
 - Clears the clipboard 15 seconds after copying, but only if the clipboard still holds what Pandora copied. It compares a SHA-256 and keeps no plaintext, so something you copied in the meantime is left alone. A detached helper process does the clearing, so it still happens if you quit the interface, and for `pandora get --copy`. The helper receives only the hash, over a pipe, and none of the `PANDORA_*` variables.
 - Marks copied values as concealed: `org.nspasteboard.ConcealedType` on macOS, and excluded from clipboard history (`Win+V`) and cloud clipboard sync on Windows.
 - Never logs, prints or transmits values and never opens network connections.
 - Writes the vault atomically (the new file and its directory are fsynced before and after the rename) with owner-only permissions (`0600` file, `0700` directory on macOS and Linux; Windows relies on the user profile's ACLs).
-- Encrypts names, categories, notes, dates and values under a key only your master password unlocks, and stores keyring entries under random IDs.
+- Encrypts names, categories, notes, dates and values under a key only your master password unlocks, pads each record to 256-byte blocks, and detects deleted, added or rolled-back records.
 - Rejects control characters and invisible formatting characters (bidirectional overrides, zero-width spaces) in titles, categories and notes, so an imported file cannot inject terminal escape sequences or pass off one title as another.
 - Draws revealed values, history values and `get`/`env` output on a terminal with control characters in caret notation (`ESC` as `^[`), because values from an import or a peer could carry escape sequences. Output to a pipe or file stays byte for byte.
 - Treats the vault file as **untrusted input**: KDF parameters are bounded before any key derivation, and a corrupt or tampered vault is reported, never overwritten.
@@ -40,8 +39,12 @@ Pandora is designed to **reduce accidental exposure**, not to defend against a c
 - Protect against malware or other processes running as your user.
 - Control clipboard managers or other tools that record clipboard history.
 - Wipe memory reliably after use. Go does not guarantee it.
-- Stop someone who can read your keyring **and** guess a weak master password offline. Use a long, unique one.
+- Stop someone with a copy of `vault.json` (a backup, a synced folder, a stolen disk) who guesses a weak master password offline. Use a long, unique one.
 - Sync or back up for you. [`pandora export`](../guides/backup-and-recovery.md) is manual, and an export made with `--values` is only as safe as its passphrase.
+
+## Why not the OS keyring
+
+Pandora 0.7 and earlier kept the values in the OS keyring. It added little: the values were already sealed under the data key, and the keyrings do not isolate one program from another of the same user (on macOS any process of the user could read the entries without a prompt; Secret Service and Windows Credential Manager have no per-app isolation). It also needed a desktop session on Linux and two stores kept in step. Like other password managers with a master password, Pandora now keeps everything in its own encrypted file. The cost is that a leaked `vault.json` contains the sealed values too, so everything rests on the master password and Argon2id.
 
 ## Things that surprise people
 
@@ -54,15 +57,13 @@ Pandora is designed to **reduce accidental exposure**, not to defend against a c
 
 ## Known limitations
 
-- `pandora passwd` re-wraps the same data key. Someone who knew the old password and kept an old copy of `vault.json` can still use it to decrypt the current keyring values. Use `pandora passwd --rotate-key` after a suspected password leak: it generates a new data key and re-encrypts every value, history version and audit line, so an old copy of `vault.json` opens nothing current. It also replaces your share identity (the peers are kept, but they have to add you again), because the old identity in an old copy would open future shares and forge signed ones. It cannot undo what an attacker already decrypted or copied. Both forms replace `vault.json.bak` right away, so it never keeps the old wrapping. A running interface whose key was rotated by another process locks itself and asks for the password again.
-- If a rotation cannot delete some old keyring entries, they are recorded (encrypted) in `vault.json` and `pandora doctor --fix` removes them. Until then they hold values sealed under the old data key, which the old password and an old copy of `vault.json` can open.
+- `pandora passwd` re-wraps the same data key. Someone who knew the old password and kept an old copy of `vault.json` can still use it: it opens with the old password and gives the current data key. Use `pandora passwd --rotate-key` after a suspected password leak: it generates a new data key and re-encrypts every record (values and history included) and audit line, so an old copy of `vault.json` opens nothing current. It also replaces your share identity (the peers are kept, but they have to add you again), because the old identity in an old copy would open future shares and forge signed ones. It cannot undo what an attacker already decrypted or copied. Both forms replace `vault.json.bak` right away, so it never keeps the old wrapping. A running interface whose key was rotated by another process locks itself and asks for the password again.
 - A change made by another process is detected by polling the size and modification time of `vault.json` once per second. On a file system with one-second timestamps, a same-size change within the same second could go unnoticed; `r` always reloads.
-- The write lock is advisory: it protects against other Pandora processes, not against something editing `vault.json` or the keyring by hand. On a network share, locking may not exclude other machines.
-- The keyring library cannot enumerate entries, so `pandora doctor` finds vault entries without a value but not keyring entries without a vault record.
+- The write lock is advisory: it protects against other Pandora processes, not against something editing `vault.json` by hand. On a network share, locking may not exclude other machines.
 - Values are text up to 32 KB. There is no binary value type.
 - A clipboard manager that ignores the concealment marker keeps its own copy of what you copied. Clearing the system clipboard does not touch that history.
 - On X11 every program of your session can read the clipboard and keystrokes, whatever Pandora does. The CLI and the interface warn when they copy there. Pandora cannot fix this from inside your user account; use Wayland or a separate user, container or sandbox for untrusted programs.
 - The clipboard helper is a second short-lived process. If it cannot start, or the machine sleeps or shuts down before the deadline, the copy stays on the clipboard until something replaces it.
 - The concealed clipboard marker helps only with managers that honour it. On macOS each copy starts `osascript` (about 100 ms); if it fails, the copy falls back to an unmarked write.
-- Removing keyring entries is not secure erasure on SSD or APFS.
+- Deleting a secret rewrites `vault.json`, but that is not secure erasure on SSD or APFS, and older copies (`vault.json.bak`, backups) keep it until replaced.
 - No independent security audit is on record. A security review is part of the [1.0 gate](../ROADMAP.md); until then, the design is documented here so that it can be reviewed, and reviews are welcome.

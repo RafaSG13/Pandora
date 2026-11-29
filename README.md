@@ -5,7 +5,7 @@
 
 
 <p align="center">
-  A terminal vault for developer secrets: API keys, tokens and passwords, encrypted with a master password and backed by your OS keyring. No account, no cloud, no telemetry.
+  A terminal vault for developer secrets: API keys, tokens and passwords, kept in a single file encrypted with a master password. No account, no cloud, no telemetry.
 </p>
 
 <p align="center">
@@ -30,11 +30,11 @@ brew install RafaSG13/tap/pandora   # or: go install github.com/RafaSG13/Pandora
 pandora
 ```
 
-Pandora keeps API keys, tokens and passwords out of dotfiles, shell history and plain-text notes. Secret **values** are stored by the OS (macOS Keychain, Windows Credential Manager, Linux Secret Service); Pandora only adds a fast interface for browsing, copying and managing them. It makes no network connections.
+Pandora keeps API keys, tokens and passwords out of dotfiles, shell history and plain-text notes. Everything, values included, lives in one encrypted vault file on your computer; it needs no OS keyring, so it also works on headless servers, containers and WSL. It makes no network connections.
 
 ## Highlights
 
-- **Encrypted and local.** Names, notes and values are encrypted with a master password (Argon2id + XChaCha20-Poly1305); values also live in the OS keyring. Single static binary, no network code.
+- **Encrypted and local.** Names, notes and values are encrypted with a master password (Argon2id + XChaCha20-Poly1305) in a single vault file. Single static binary, no network code.
 - **TUI and scriptable CLI.** Browse and edit in the terminal UI, or use `pandora get|add|run|export|import` in scripts. `pandora run -- <cmd>` injects secrets into a command's environment.
 - **Safe by default.** Masked values, clipboard cleared after 15 seconds and hidden from clipboard history on macOS and Windows, idle lock after 5 minutes.
 - **Fast lookup.** Fuzzy filter with `tag:`, `cat:` and `user:` qualifiers, category and tag pickers, expiry warnings.
@@ -42,7 +42,7 @@ Pandora keeps API keys, tokens and passwords out of dotfiles, shell history and 
 
 ## Features
 
-- **Encrypted storage** — a master password protects everything: names, notes and values are encrypted, and values also live in the OS keyring under random IDs.
+- **Encrypted storage** — a master password protects everything: names, notes and values are encrypted in one vault file, and the previous version of the file is kept as a backup.
 - **Full management** — add, edit (including rename), delete with confirmation, and reload.
 - **Rich metadata** — category (with autocomplete), user name, tags, notes or URL, and an optional expiry date with warning badges.
 - **Fast lookup** — fuzzy filter over name, user name, category, tags and notes (with `tag:`, `cat:` and `user:` qualifiers), quick category filters (`1`–`9`), a category/tag picker (`f`), a tag filter (`T`), and sorting by name, category or date.
@@ -50,7 +50,6 @@ Pandora keeps API keys, tokens and passwords out of dotfiles, shell history and 
 - **Masked by default** — the value is revealed one secret at a time and hides again after 10 seconds or when you move.
 - **Secret generator** — `ctrl+g` in the form fills a random password or token (length and charset selectable); `pandora gen` does the same from the shell.
 - **Idle lock** — after 5 idle minutes everything is masked, the secrets are dropped from memory, a pending clipboard is cleared, and the master password is required again.
-- **Orphan detection** — secrets whose keyring value is missing are flagged `!`.
 - **Polished interface** — per-category colours (or none, with `NO_COLOR`), full-row selection, bordered detail card, toasts, compact mode (`t`), mouse support, and an ASCII fallback.
 - **Command-line mode** — `list`, `get`, `add`, `rm`, `run`, `env`, `expiring`, `gen`, `passwd`, encrypted `export`/`import`, `doctor` and shell completions.
 - **Safe vault handling** — atomic writes with a `vault.json.bak` backup; a corrupt or tampered file is reported, never overwritten.
@@ -111,11 +110,17 @@ Check the install with `pandora --version`.
 
 ### Platform requirements
 
-| Platform | Secret storage                                   | Clipboard                                   |
-| -------- | ------------------------------------------------ | ------------------------------------------- |
-| macOS    | Keychain (built in)                              | `pbcopy` / `pbpaste` (built in)             |
-| Windows  | Credential Manager (built in)                    | built in                                    |
-| Linux    | A running Secret Service provider (GNOME Keyring, KWallet, KeePassXC) reachable over D-Bus | `xclip`, `xsel` or `wl-clipboard` |
+| Platform | Clipboard                                   |
+| -------- | ------------------------------------------- |
+| macOS    | `pbcopy` / `pbpaste` (built in)             |
+| Windows  | built in                                    |
+| Linux    | `xclip`, `xsel` or `wl-clipboard`           |
+
+No OS keyring or Secret Service is needed.
+
+### Upgrading from 0.7
+
+Pandora 0.8 cannot read a vault made by 0.7 or earlier and refuses it without changing anything. Export with 0.7 (`pandora export --values`) **before** upgrading, then import into the new version. Step by step: [Upgrading from 0.7](docs/getting-started/installation.md#upgrading-from-07).
 
 ## Quick start
 
@@ -123,7 +128,7 @@ Check the install with `pandora --version`.
 pandora
 ```
 
-0. The first time, Pandora asks you to create a **master password** (at least 10 characters). It cannot be recovered. If you used an older version, your secrets are migrated to the encrypted vault at this point.
+0. The first time, Pandora asks you to create a **master password** (at least 10 characters). It cannot be recovered.
 1. Press `n`, fill in a name, a category, an optional user name and the secret value (or press `ctrl+g` to generate one), and press `enter` through the optional **Expires**, **Notes** and **Tags** fields to save.
 2. Move with `↑`/`↓` (or `j`/`k`), press `v` to reveal the value, `c` or `enter` to copy it.
 3. Press `/` to filter, `s` to sort, `e` to edit, `d` to delete, `?` for every key, `q` to quit.
@@ -156,7 +161,7 @@ Every command and flag: [command-line guide](https://rafasg13.github.io/Pandora/
 
 Pandora reduces accidental exposure; it does not defend against a compromised account.
 
-- A master password is required to see anything. Names, categories, notes, dates and values are encrypted (Argon2id, XChaCha20-Poly1305); values also live in the OS keyring under random IDs.
+- A master password is required to see anything. Names, categories, notes, dates and values are encrypted (Argon2id, XChaCha20-Poly1305) in a single vault file; a stolen copy of that file is only as safe as your master password, so pick a strong one.
 - Values are masked until revealed, the clipboard is cleared after 15 seconds and concealed from clipboard history on macOS and Windows, and the screen locks when idle.
 - No network connections, no telemetry, no logging of values.
 - **Not covered:** malware running as your user, clipboard managers that ignore the concealed marker, reliable memory wiping. Lose the master password and the vault is gone.
@@ -176,11 +181,11 @@ go run ./scripts/docsgen        # regenerate docs/reference/cli-flags.md after c
 pip install -r requirements-docs.txt && mkdocs serve   # preview the documentation site
 ```
 
-Tests use an in-memory keyring and a temporary config directory; they never touch your real secrets. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Tests use a temporary config directory; they never touch your real secrets. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Built with
 
-[Bubble Tea](https://github.com/charmbracelet/bubbletea), [Bubbles](https://github.com/charmbracelet/bubbles), [Lip Gloss](https://github.com/charmbracelet/lipgloss), [go-keyring](https://github.com/zalando/go-keyring), [age](https://github.com/FiloSottile/age) and [atotto/clipboard](https://github.com/atotto/clipboard).
+[Bubble Tea](https://github.com/charmbracelet/bubbletea), [Bubbles](https://github.com/charmbracelet/bubbles), [Lip Gloss](https://github.com/charmbracelet/lipgloss), [age](https://github.com/FiloSottile/age) and [atotto/clipboard](https://github.com/atotto/clipboard).
 
 ## License
 
