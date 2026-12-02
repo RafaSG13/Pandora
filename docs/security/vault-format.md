@@ -4,9 +4,9 @@
 
 ## Location and permissions
 
-`<user config dir>/pandora/vault.json`. The directory is `0700` and the file `0600` on Unix. Windows has no POSIX modes and relies on the user profile's ACLs.
+`<user config dir>/pandora/vault.json`, unless the `vault_path` setting (or `PANDORA_VAULT`) names another file; symlinks are followed, so a save writes the link's target and the link stays. The directory is `0700` and the file `0600` on Unix. Windows has no POSIX modes and relies on the user profile's ACLs.
 
-Next to it:
+In `<user config dir>/pandora`, wherever the vault is:
 
 | File | Purpose |
 | ---- | ------- |

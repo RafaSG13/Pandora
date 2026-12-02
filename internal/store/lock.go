@@ -22,19 +22,18 @@ var (
 // lockVault takes the exclusive advisory lock that serialises every
 // load-modify-write cycle on the vault, across goroutines and across
 // processes. The lock is an OS file lock (flock / LockFileEx) on vault.lock
-// next to the vault, so a crashed process releases it automatically; the
-// file itself is never removed. Readers do not
+// in the local config directory, so a crashed process releases it
+// automatically; the file itself is never removed. Readers do not
 // lock: the vault file is replaced atomically, so they always see a complete
 // version.
 //
 // The lock is not re-entrant: callers must not call another locking function
 // while holding it.
 func lockVault() (release func(), err error) {
-	p, err := vaultPath()
+	dir, err := stateDir()
 	if err != nil {
 		return nil, err
 	}
-	dir := filepath.Dir(p)
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return nil, err
 	}
@@ -69,7 +68,7 @@ type Stamp struct{ mod, size int64 }
 // timestamps could hide a same-size change made within one tick; reloading
 // explicitly always works.
 func VaultStamp() (Stamp, error) {
-	p, err := vaultPath()
+	p, err := VaultPath()
 	if err != nil {
 		return Stamp{}, err
 	}

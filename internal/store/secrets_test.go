@@ -18,6 +18,7 @@ func setup(t *testing.T) {
 	t.Setenv("HOME", dir)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, ".config"))
 	t.Setenv("AppData", dir)
+	SetVaultPath("")
 	FastKDFForTests()
 	t.Cleanup(Lock)
 	Lock()
@@ -194,7 +195,7 @@ func TestLoadCollapsesDuplicateTitles(t *testing.T) {
 
 func TestCorruptVaultIsNotOverwritten(t *testing.T) {
 	setup(t)
-	file, _ := vaultPath()
+	file, _ := VaultPath()
 	if err := os.WriteFile(file, []byte("{not json"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -214,7 +215,7 @@ func TestVaultFileMode(t *testing.T) {
 	}
 	setup(t)
 	mustSave(t, "a", "X", "one")
-	file, _ := vaultPath()
+	file, _ := VaultPath()
 	st, err := os.Stat(file)
 	if err != nil {
 		t.Fatal(err)

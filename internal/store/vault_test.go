@@ -14,7 +14,7 @@ import (
 
 func readVaultBytes(t *testing.T) []byte {
 	t.Helper()
-	p, _ := vaultPath()
+	p, _ := VaultPath()
 	b, err := os.ReadFile(p)
 	if err != nil {
 		t.Fatal(err)
@@ -37,7 +37,7 @@ func writeVaultFile(t *testing.T, vf vaultFile) []byte {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, _ := vaultPath()
+	p, _ := VaultPath()
 	if err := os.WriteFile(p, out, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +52,7 @@ func TestNothingSensitiveIsStoredInPlainText(t *testing.T) {
 	}
 	mustSave(t, "second", "Other", "v2") // creates vault.json.bak from the first write
 
-	p, _ := vaultPath()
+	p, _ := VaultPath()
 	bak, err := os.ReadFile(p + ".bak")
 	if err != nil {
 		t.Fatal(err)
@@ -143,7 +143,7 @@ func TestChangePasswordKeepsValuesAndRejectsOldPassword(t *testing.T) {
 			t.Errorf("%s = %q, %v; want %q", title, v, err, want)
 		}
 	}
-	p, _ := vaultPath()
+	p, _ := VaultPath()
 	bak, _ := os.ReadFile(p + ".bak")
 	if !bytes.Equal(bak, readVaultBytes(t)) {
 		t.Error("backup still holds the old key wrapping after a password change")
@@ -261,7 +261,7 @@ func TestOldDataIsRefusedAndLeftAlone(t *testing.T) {
 	if err := CheckOldData(); err != nil {
 		t.Fatalf("CheckOldData on a current vault = %v", err)
 	}
-	p, _ := vaultPath()
+	p, _ := VaultPath()
 	v2 := []byte(`{"version":2,"kdf":{"alg":"argon2id","salt":"AAAAAAAAAAAAAAAAAAAAAA==","time":1,"memory_kib":8,"threads":1},"wrapped_key":"AA==","data":"AA=="}`)
 	if err := os.WriteFile(p, v2, 0o600); err != nil {
 		t.Fatal(err)

@@ -53,7 +53,7 @@ Pandora keeps everything in its own encrypted vault file and needs no system sec
 Pandora 0.8 stores values in the vault file instead of the OS keyring and cannot read data from 0.7 or earlier. There is no automatic migration: on old data every command and the interface stop with this message and change nothing:
 
 ```text
-the vault was made by Pandora 0.7 or earlier, which this version cannot read (nothing was changed). To keep your secrets: run 'pandora export --values -o FILE' with Pandora 0.7, move vault.json, vault.json.bak, audit.log and metadata.json (those that exist) out of <config dir>, then run 'pandora import --values FILE' with this version
+the vault was made by Pandora 0.7 or earlier, which this version cannot read (nothing was changed). To keep your secrets: run 'pandora export --values -o FILE' with Pandora 0.7, move <config dir>/vault.json and the vault.json.bak, audit.log and metadata.json in <config dir> (those that exist) out of the way, then run 'pandora import --values FILE' with this version
 ```
 
 1. **Before upgrading**, with 0.7, export everything (it asks for the master password, then a passphrase twice) and check the file:

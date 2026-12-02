@@ -1,6 +1,7 @@
 package config
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -331,5 +332,59 @@ func TestBackgroundAcceptsAutoLightDarkOnly(t *testing.T) {
 	s, warns := Load(env(nil))
 	if len(warns) != 1 || !strings.Contains(warns[0], "background: must be one of auto, light, dark") || s.Background != DefaultBackground {
 		t.Errorf("background = %q, warnings %q", s.Background, warns)
+	}
+}
+
+func TestVaultPathFromFileAndEnv(t *testing.T) {
+	quote := func(s string) string {
+		b, err := json.Marshal(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	absA := filepath.Join(t.TempDir(), "a", "vault.json")
+	absB := filepath.Join(t.TempDir(), "b", "vault.json")
+	cases := []struct {
+		name, file, env, want string
+		warns                 int
+		warnPrefix            string
+	}{
+		{name: "absolute", file: quote(absA), want: absA},
+		{name: "tilde", file: quote("~" + string(filepath.Separator) + filepath.Join("Sync", "v.json")), want: "HOME/Sync/v.json"},
+		{name: "relative", file: quote(filepath.Join("sync", "v.json")), want: "", warns: 1, warnPrefix: "config.json: vault_path:"},
+		{name: "not a string", file: "5", want: "", warns: 1, warnPrefix: "config.json: vault_path:"},
+		{name: "env wins", file: quote(absA), env: absB, want: absB},
+		{name: "bad env falls to file", file: quote(absA), env: filepath.Join("rel", "v.json"), want: absA, warns: 1, warnPrefix: "PANDORA_VAULT:"},
+	}
+	for _, tc := range cases {
+		isolate(t)
+		home := os.Getenv("HOME")
+		t.Setenv("USERPROFILE", home)
+		writeFile(t, `{"vault_path": `+tc.file+`}`)
+		s, warns := Load(env(map[string]string{"PANDORA_VAULT": tc.env}))
+		want := tc.want
+		if strings.HasPrefix(want, "HOME/") {
+			want = filepath.Join(home, filepath.FromSlash(strings.TrimPrefix(want, "HOME/")))
+		}
+		if s.VaultPath != want {
+			t.Errorf("%s: VaultPath = %q, want %q", tc.name, s.VaultPath, want)
+		}
+		if len(warns) != tc.warns || (tc.warns > 0 && !strings.HasPrefix(warns[0], tc.warnPrefix)) {
+			t.Errorf("%s: warnings %q, want %d starting %q", tc.name, warns, tc.warns, tc.warnPrefix)
+		}
+	}
+}
+
+func TestGetVaultPathShowsTheEffectiveFile(t *testing.T) {
+	isolate(t)
+	def, ok := defaults().Get("vault_path")
+	if !ok || !strings.HasSuffix(def, filepath.Join("pandora", "vault.json")) {
+		t.Errorf("default vault_path = %q, %v", def, ok)
+	}
+	s := defaults()
+	s.VaultPath = filepath.Join(t.TempDir(), "v.json")
+	if got, _ := s.Get("vault_path"); got != s.VaultPath {
+		t.Errorf("vault_path = %q, want %q", got, s.VaultPath)
 	}
 }

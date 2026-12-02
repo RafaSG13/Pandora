@@ -38,6 +38,7 @@ func (a *app) cmdComplete(args []string) error {
 	if len(args) == 0 {
 		return nil
 	}
+	a.useVault()
 	if !store.IsUnlocked() {
 		pw := a.getenv(masterEnv)
 		if pw == "" || !store.Exists() || store.Unlock(pw) != nil {

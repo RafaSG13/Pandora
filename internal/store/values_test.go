@@ -37,7 +37,7 @@ func readOnlyVaultDir(t *testing.T) {
 	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
 		t.Skip("needs POSIX permissions and a non-root user")
 	}
-	p, _ := vaultPath()
+	p, _ := VaultPath()
 	dir := filepath.Dir(p)
 	if err := os.Chmod(dir, 0o500); err != nil {
 		t.Fatal(err)

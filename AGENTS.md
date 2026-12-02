@@ -18,7 +18,8 @@ internal/store  (no UI deps)
 
 - **Layering is strict.** `tui` and `cli` talk to `store` only, by **title**. `store` maps title → record ID internally; `SecretMeta` has no ID, so export/import JSON and callers never see IDs.
 - **Session key.** `store.Create/Unlock` hold the data key in a package-level session; every store function returns `ErrLocked` without it. `store.Lock()` zeroes it. Tests and the TUI idle lock both rely on this global.
-- **Write path** (`store/secrets.go`, `vault.go`): `loadRecords` (decrypt every record, verify the manifest; any mismatch is `ErrVaultCorrupt`) → modify → `saveRecords` (re-seals only changed records, AAD `"pandora-v3-record\x00"+id`, padded to 256 bytes, then the manifest of SHA-256 hashes) → `writeFileAtomic` with `.bak`. Unchanged records keep their exact bytes (one record per line). Record IDs never change. Values (and history) live in the record; text up to `MaxValueBytes` (32 KB, `ErrValueTooLarge`).
+- **Write path** (`store/secrets.go`, `vault.go`): `loadRecords` (decrypt every record, verify the manifest; any mismatch is `ErrVaultCorrupt`) → modify → `saveRecords` (re-seals only changed records, AAD `"pandora-v3-record\x00"+id`, padded to 256 bytes, then the manifest of SHA-256 hashes) → `replaceFile` with the `.bak`. Unchanged records keep their exact bytes (one record per line). Record IDs never change. Values (and history) live in the record; text up to `MaxValueBytes` (32 KB, `ErrValueTooLarge`).
+- **Vault location.** `store.VaultPath()` is `vault.json` in `UserConfigDir()/pandora` or the `vault_path` setting (`PANDORA_VAULT`), pushed in with `store.SetVaultPath` by TUI `New` and CLI `app.useVault` before any vault access; symlinks are resolved so saves keep the link. Side files (`.bak`, `.corrupt`, `vault.lock`, `audit.log`) always come from `localFile` in the local config dir, never from the vault's dir. Tests reset it with `SetVaultPath("")` (the isolation helpers do).
 - **Unknown title** from `GetSecretValue` returns `store.ErrNotFound`.
 - **Old data is refused** (`store.CheckOldData`): a `vault.json` with `version` < 3 or a pre-0.2 `metadata.json` stops the CLI (exit 1) and the TUI before anything is written, with export/import instructions. There is no migration.
 - **CLI** (`internal/cli`): one command table in `registry.go` drives dispatch, help text and bash/zsh/fish/PowerShell completion. Handlers are `(*app).cmdX(args) error`; `app` holds the streams plus replaceable hooks (`getenv`, `environ`, `isTTY`, `readHidden`) so tests never need a real terminal. `Run` never calls `os.Exit`.
@@ -76,7 +77,7 @@ Env vars: `PANDORA_MASTER_PASSWORD` (CLI, no terminal), `PANDORA_PASSPHRASE` (ag
 
 ## Important Files
 
-- `internal/store/vault.go` (format v3, KDF, session, manifest, `writeFileAtomic`, `CheckOldData`), `secrets.go` (CRUD, `MaxValueBytes`), `history.go`, `restore.go`, `rotate.go`, `recover.go`.
+- `internal/store/vault.go` (format v3, KDF, session, manifest, `VaultPath`/`SetVaultPath`, `replaceFile`, `CheckOldData`), `secrets.go` (CRUD, `MaxValueBytes`), `history.go`, `restore.go`, `rotate.go`, `recover.go`.
 - `internal/cli/registry.go` (command table), `unlock.go`, `transfer.go` (export/import, `parseExport`), `completion.go`.
 - `internal/tui/model.go`, `update.go`, `view.go`, `secretfield.go` (secret textarea, masking, reveal helpers).
 - `docs/ARCHITECTURE.md`, `docs/ROADMAP.md`, `CONTRIBUTING.md`, `SECURITY.md`, `.goreleaser.yaml`, `.github/workflows/{ci,release}.yml`.

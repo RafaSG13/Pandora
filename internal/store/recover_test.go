@@ -16,7 +16,7 @@ func twoGenerations(t *testing.T) (vault, backup string) {
 	setup(t)
 	mustSave(t, "old", "X", "v-old")
 	mustSave(t, "new", "X", "v-new")
-	p, err := vaultPath()
+	p, err := VaultPath()
 	if err != nil {
 		t.Fatal(err)
 	}

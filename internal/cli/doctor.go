@@ -34,9 +34,15 @@ func (a *app) cmdDoctor(args []string) error {
 // password, prints what it found, restores the backup when fix allows it, and
 // leaves the vault unlocked.
 func (a *app) checkVaultFiles(fix, yes bool) error {
+	a.useVault()
 	if err := store.CheckOldData(); err != nil {
 		return err
 	}
+	p, err := store.VaultPath()
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(a.out, "Vault file: %s\n", p)
 	if !store.Exists() && !store.BackupExists() {
 		return a.unlock() // no vault at all: like every other command
 	}

@@ -1,5 +1,5 @@
-// Package config reads Pandora's optional settings file (config.json, next to
-// vault.json) and merges it with the environment. Precedence is environment,
+// Package config reads Pandora's optional settings file (config.json, in the
+// local config directory) and merges it with the environment. Precedence is environment,
 // then file, then built-in default. A broken file never stops Pandora: every
 // problem becomes a warning and the default stays in force.
 package config
@@ -52,7 +52,7 @@ const maxFileBytes = 64 << 10
 var Keys = []string{
 	"lock_minutes", "ascii", "clipboard_seconds", "reveal_seconds",
 	"expiry_warn_days", "gen_length", "gen_charset", "sort", "compact", "history_depth", "audit_log",
-	"background", "keys",
+	"vault_path", "background", "keys",
 }
 
 var sortNames = []string{"created", "name", "category"}
@@ -83,6 +83,7 @@ type Settings struct {
 	HistoryDepth   int    // previous values kept per secret; 0 disables history
 	AuditLog       bool   // record actions in the encrypted audit log; off by default
 	Background     string // auto, light or dark; auto asks the terminal
+	VaultPath      string // absolute vault file; "" = vault.json in the config directory
 	// KeyBindings maps each action in KeyActions to its browse-mode keys
 	// (tea.KeyMsg.String() form). Always fully populated.
 	KeyBindings map[string][]string
@@ -136,7 +137,8 @@ func DefaultKeyBindings() map[string][]string {
 }
 
 // Load returns the effective settings and one warning per problem found in
-// the file (each prefixed "config.json: "). A missing file is not a problem.
+// the file (each prefixed "config.json: ") or in PANDORA_VAULT (prefixed
+// "PANDORA_VAULT: "). A missing file is not a problem.
 func Load(getenv func(string) string) (Settings, []string) {
 	s := defaults()
 	var warns []string
@@ -155,7 +157,7 @@ func Load(getenv func(string) string) (Settings, []string) {
 		applyFile(&s, raw, warn)
 	}
 
-	applyEnv(&s, getenv)
+	warns = append(warns, applyEnv(&s, getenv)...)
 	return s, warns
 }
 
@@ -285,6 +287,16 @@ func set(s *Settings, key string, raw json.RawMessage) error {
 			return fmt.Errorf("must be one of %s", strings.Join(backgroundNames, ", "))
 		}
 		s.Background = v
+	case "vault_path":
+		var v string
+		if err := decode(raw, &v, "a string"); err != nil {
+			return err
+		}
+		p, err := expandVaultPath(v)
+		if err != nil {
+			return err
+		}
+		s.VaultPath = p
 	case "keys":
 		merged, err := mergeKeyBindings(raw)
 		if err != nil {
@@ -303,6 +315,26 @@ func decode(raw json.RawMessage, into any, want string) error {
 		return fmt.Errorf("must be %s", want)
 	}
 	return nil
+}
+
+var errVaultPathRelative = errors.New("must be an absolute path or start with ~/")
+
+// expandVaultPath accepts "" (the default), an absolute path, or ~/... (~\... on
+// Windows) under the home directory, and returns it cleaned.
+func expandVaultPath(v string) (string, error) {
+	switch {
+	case v == "":
+		return "", nil
+	case len(v) >= 2 && v[0] == '~' && os.IsPathSeparator(v[1]):
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", fmt.Errorf("cannot expand ~: %v", err)
+		}
+		return filepath.Join(home, v[2:]), nil
+	case filepath.IsAbs(v):
+		return filepath.Clean(v), nil
+	}
+	return "", errVaultPathRelative
 }
 
 // mergeKeyBindings overlays the file's keys object on the defaults. The whole
@@ -397,8 +429,10 @@ func contains(list []string, v string) bool {
 }
 
 // applyEnv lets the environment override the file. Invalid values are ignored
-// silently, as they always were.
-func applyEnv(s *Settings, getenv func(string) string) {
+// silently, as they always were, except PANDORA_VAULT: a wrong vault location
+// must not go unnoticed, so it returns a warning for it.
+func applyEnv(s *Settings, getenv func(string) string) []string {
+	var warns []string
 	if v := strings.TrimSpace(getenv("PANDORA_LOCK_MINUTES")); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n >= 0 && n <= maxLockMinutes {
 			s.LockAfter = time.Duration(n) * time.Minute
@@ -408,6 +442,14 @@ func applyEnv(s *Settings, getenv func(string) string) {
 		t := true
 		s.ASCII = &t
 	}
+	if v := getenv("PANDORA_VAULT"); v != "" {
+		if p, err := expandVaultPath(v); err != nil {
+			warns = append(warns, "PANDORA_VAULT: "+err.Error()+"; ignored")
+		} else {
+			s.VaultPath = p
+		}
+	}
+	return warns
 }
 
 // Get returns the effective value of key as text, as shown by `pandora config get`.
@@ -438,6 +480,15 @@ func (s Settings) Get(key string) (string, bool) {
 		return strconv.Itoa(s.HistoryDepth), true
 	case "audit_log":
 		return strconv.FormatBool(s.AuditLog), true
+	case "vault_path":
+		if s.VaultPath != "" {
+			return s.VaultPath, true
+		}
+		p, err := Path()
+		if err != nil {
+			return "", true
+		}
+		return filepath.Join(filepath.Dir(p), "vault.json"), true
 	case "background":
 		return s.Background, true
 	case "keys":

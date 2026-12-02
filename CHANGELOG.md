@@ -2,6 +2,17 @@
 
 All notable changes are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+- `vault_path` setting (env `PANDORA_VAULT`): keep `vault.json` anywhere, for example in a synced folder. `~/` is expanded; a relative path is reported and ignored. `pandora doctor` prints the vault file in use, and `pandora config get vault_path` shows it.
+
+### Changed
+- The backup (`vault.json.bak`), `vault.lock` and the audit log always stay in the local config folder, wherever the vault is.
+
+### Fixed
+- A `vault.json` that is a symlink stays a symlink: saving writes to the link's target instead of replacing the link with a regular file.
+
 ## [0.8.0] - 2026-11-29
 
 Secret values now live in the encrypted vault file instead of the OS keyring.

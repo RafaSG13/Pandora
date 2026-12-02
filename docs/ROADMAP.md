@@ -80,7 +80,7 @@ Never touch the real keychain, config directory or clipboard. Use `keyring.MockI
 | R-36 | CI and release supply chain | 0.7.0 | S | – | done |
 | R-52 | TUI polish and known bugs | 0.7.0 | S | – | done |
 | R-58 | Vault v3: values inside `vault.json`, per-record layout | 0.8.0 | L | – | in-progress (code, tests and docs done; the author's real 0.7.0 → 0.8.0 export/import on macOS pending) |
-| R-59 | Vault location (`vault_path`, symlink-safe writes, local side files) | 0.8.0 | M | R-58 (soft) | todo |
+| R-59 | Vault location (`vault_path`, symlink-safe writes, local side files) | 0.8.0 | M | R-58 (soft) | done (Unreleased) |
 | R-41 | Folder sync and vault merge (`pandora merge`) | 0.9.0 | L | R-58, R-59 | todo |
 | R-50 | API freeze audit (CLI, JSON, exit codes, formats) | 0.10.0 | M | R-25, R-28, R-30, R-24, R-32, R-33, R-34, R-58, R-59, R-41 | todo |
 | R-51 | Format compatibility test corpus | 0.10.0 | M | R-24, R-33, R-34, R-58 | todo |
@@ -658,7 +658,7 @@ Values move from the OS keyring into the encrypted vault file. Decided on 2026-1
 **Docs.** `docs/security/` (vault format v3, cryptography, threat model: the keyring paragraph replaced, manifest, padding, old copies and `--rotate-key`), `docs/ARCHITECTURE.md`, `AGENTS.md` (write path, keyring and migration notes removed, isolation recipe without `keyring.MockInit`), README (security model, an "Upgrading from 0.7" section), `docs/QA.md` (keyring steps removed), CHANGELOG with the upgrade note (export before upgrading; Homebrew keeps only the latest formula, so after a `brew upgrade` the 0.7.0 archive from the GitHub release is the way back), this file's Constraints (drop the "until R-58" wording).
 
 ### R-59 Vault location
-**Status** todo · **Size** M · **Depends** R-58 (soft: it works without it, but a v2 vault cannot be synced usefully)
+**Status** done (Unreleased) · **Size** M · **Depends** R-58 (soft: it works without it, but a v2 vault cannot be synced usefully)
 
 **Why.** R-41 needs `vault.json` inside a synced folder (Syncthing, iCloud Drive, Dropbox, a git checkout). A symlink at the default path does not survive a save: `replaceFile` (`vault.go`) creates the temp file in the link's directory and `os.Rename` replaces the link itself with a regular file, so the first save silently detaches the vault from the synced folder. Symlinking the whole `pandora` directory works but puts `config.json`, `vault.json.bak`, `vault.lock`, `audit.log` and the R-41 base in it.
 
@@ -674,7 +674,7 @@ Values move from the OS keyring into the encrypted vault file. Decided on 2026-1
 
 **Ask the user.** Answered 2026-11-29: the environment variable is `PANDORA_VAULT`.
 
-**Acceptance.** With `vault_path` in a temp directory, add, edit and delete leave only `vault.json` there (no `.bak`, lock, audit log or temp file after the call); the side files appear in the config directory; a default path that is a symlink still points to its target after several saves; `config set|get vault_path` round-trips; the docsgen test passes.
+**Acceptance.** With `vault_path` in a temp directory, add, edit and delete leave only `vault.json` there (no `.bak`, lock, audit log or temp file after the call); the side files appear in the config directory; a default path that is a symlink still points to its target after several saves; `config get vault_path` round-trips (the `config` command is read-only, there is no `set`); the docsgen test passes.
 
 **Docs.** `docs/reference/configuration.md`, README, CHANGELOG.
 

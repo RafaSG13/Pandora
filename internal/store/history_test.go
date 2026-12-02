@@ -157,7 +157,7 @@ func TestRestoreVersionRefusesWithoutChangingAnything(t *testing.T) {
 	setupHistory(t, 3)
 	mustSave(t, "k", "X", "v1")
 	update(t, "k", "v2")
-	p, _ := vaultPath()
+	p, _ := VaultPath()
 	snapshot := func() []byte { b, _ := os.ReadFile(p); return b }
 	before := snapshot()
 

@@ -44,6 +44,8 @@ func newModelFor(t *testing.T, createVault bool, w, h int) tea.Model {
 	t.Setenv("HOME", dir)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, ".config"))
 	t.Setenv("AppData", dir)
+	t.Setenv("PANDORA_VAULT", "")
+	store.SetVaultPath("")
 	store.FastKDFForTests()
 	store.Lock()
 	t.Cleanup(store.Lock)

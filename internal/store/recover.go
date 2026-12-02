@@ -53,11 +53,11 @@ var (
 
 // BackupExists reports whether vault.json.bak is present.
 func BackupExists() bool {
-	p, err := vaultPath()
+	bak, err := localFile(backupName)
 	if err != nil {
 		return false
 	}
-	_, err = os.Stat(p + ".bak")
+	_, err = os.Stat(bak)
 	return err == nil
 }
 
@@ -66,7 +66,11 @@ func BackupExists() bool {
 // per file that parses. The error is only for I/O problems other than a
 // missing file.
 func InspectVault(password string) (VaultReport, error) {
-	p, err := vaultPath()
+	p, err := VaultPath()
+	if err != nil {
+		return VaultReport{}, err
+	}
+	bak, err := localFile(backupName)
 	if err != nil {
 		return VaultReport{}, err
 	}
@@ -74,7 +78,7 @@ func InspectVault(password string) (VaultReport, error) {
 	if rep.Vault, err = inspectFile(p, password); err != nil {
 		return VaultReport{}, err
 	}
-	if rep.Backup, err = inspectFile(p+".bak", password); err != nil {
+	if rep.Backup, err = inspectFile(bak, password); err != nil {
 		return VaultReport{}, err
 	}
 	return rep, nil
@@ -133,11 +137,19 @@ func RestoreVaultBackup(password string) error {
 		return err
 	}
 	defer release()
-	p, err := vaultPath()
+	p, err := VaultPath()
 	if err != nil {
 		return err
 	}
-	bak, err := os.ReadFile(p + ".bak")
+	bakPath, err := localFile(backupName)
+	if err != nil {
+		return err
+	}
+	corrupt, err := localFile(corruptName)
+	if err != nil {
+		return err
+	}
+	bak, err := os.ReadFile(bakPath)
 	if os.IsNotExist(err) {
 		return fmt.Errorf("%w: it does not exist", ErrNoUsableBackup)
 	} else if err != nil {
@@ -164,10 +176,10 @@ func RestoreVaultBackup(password string) error {
 		default:
 			return fmt.Errorf("%w: %v", ErrRestoreRefused, v.Err)
 		}
-		if err := replaceFile(p+".corrupt", cur, false); err != nil {
+		if err := replaceFile(corrupt, cur, ""); err != nil {
 			return fmt.Errorf("keeping the damaged file: %w", err)
 		}
 	}
 
-	return replaceFile(p, bak, false)
+	return replaceFile(p, bak, "")
 }
