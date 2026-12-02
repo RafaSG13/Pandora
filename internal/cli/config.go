@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/RafaSG13/Pandora/internal/config"
+	"github.com/RafaSG13/Pandora/internal/store"
 )
 
 // loadConfig reads config.json merged with the environment, once per process.
@@ -20,6 +21,11 @@ func (a *app) loadConfig() config.Settings {
 	}
 	return *a.cfg
 }
+
+// useVault points the store at the vault chosen by vault_path / PANDORA_VAULT.
+// Every command reaches the vault through unlock, checkVaultFiles, cmdPasswd or
+// cmdComplete, and each calls it first.
+func (a *app) useVault() { store.SetVaultPath(a.loadConfig().VaultPath) }
 
 // cmdConfig shows where the config file lives or what is in effect. It is
 // read-only: the file is edited by hand. It does not unlock the vault.

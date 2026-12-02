@@ -79,7 +79,7 @@ func TestRotateKeyKeepsValuesAndLocksOutTheOldKey(t *testing.T) {
 
 func backupPath(t *testing.T) string {
 	t.Helper()
-	p, err := vaultPath()
+	p, err := VaultPath()
 	if err != nil {
 		t.Fatal(err)
 	}

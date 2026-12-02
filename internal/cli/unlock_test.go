@@ -23,6 +23,11 @@ func TestCommandsNeedTheMasterPassword(t *testing.T) {
 		{"run", "-s", "github", "--", "true"}, {"doctor"}, {"export"}, {"import", file},
 	} {
 		code, stdout, stderr := harness{noMaster: true, stdin: "v"}.run(t, args...)
+		if args[0] == "doctor" { // names the vault file before asking for the password
+			if line, rest, _ := strings.Cut(stdout, "\n"); strings.HasPrefix(line, "Vault file: ") {
+				stdout = rest
+			}
+		}
 		if code != 1 || !strings.Contains(stderr, masterEnv) || stdout != "" {
 			t.Errorf("%v: exit %d, stdout %q, stderr %q; want exit 1 naming %s", args, code, stdout, stderr, masterEnv)
 		}

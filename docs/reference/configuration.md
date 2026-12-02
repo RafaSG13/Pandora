@@ -1,6 +1,6 @@
 # Configuration
 
-Optional settings live in `config.json` next to `vault.json` (`pandora config path` prints the location; on macOS `~/Library/Application Support/pandora/`, on Linux `~/.config/pandora/`, on Windows `%AppData%\pandora\`). Every key is optional; the file never contains secrets. **Precedence: environment variable, then the file, then the built-in default.** A broken file never stops Pandora: invalid values, unknown keys and a malformed file are reported once (a toast after unlocking in the TUI, `pandora: warning:` on stderr in the CLI) and the defaults stay in force.
+Optional settings live in `config.json` in Pandora's local config folder (`pandora config path` prints the location; on macOS `~/Library/Application Support/pandora/`, on Linux `~/.config/pandora/`, on Windows `%AppData%\pandora\`). Every key is optional; the file never contains secrets. **Precedence: environment variable, then the file, then the built-in default.** A broken file never stops Pandora: invalid values, unknown keys and a malformed file are reported once (a toast after unlocking in the TUI, `pandora: warning:` on stderr in the CLI) and the defaults stay in force.
 
 ```json
 {
@@ -15,6 +15,7 @@ Optional settings live in `config.json` next to `vault.json` (`pandora config pa
   "compact": false,
   "history_depth": 3,
   "audit_log": false,
+  "vault_path": "~/Sync/pandora/vault.json",
   "background": "auto",
   "keys": { "copy": ["enter", "c"], "quit": ["q"] }
 }
@@ -33,6 +34,7 @@ Optional settings live in `config.json` next to `vault.json` (`pandora config pa
 | `compact`           | `false`   | `true`, `false`                                | Start with one-line rows |
 | `history_depth`     | `3`       | `0`–`20` (`0` disables)                        | Previous values kept per secret when its value changes (see [Value history](../guides/history-and-audit.md#value-history)) |
 | `audit_log`         | `false`   | `true`, `false`                                | Record actions in the encrypted audit log (see [Audit log](../guides/history-and-audit.md#audit-log)) |
+| `vault_path`        | `vault.json` in this folder | absolute path, or `~/…`              | Where the vault file lives, e.g. a synced folder (env `PANDORA_VAULT`). Symlinks are followed. The backup, lock and audit log always stay in this folder, so they belong to whichever vault is configured |
 | `background`        | `auto`    | `auto`, `light`, `dark`                        | Which colours to use. `auto` asks the terminal once at start; set `light` or `dark` to skip the question (a terminal that never answers delays the start by several seconds) |
 | `keys`              | see below | object: action → list of keys                  | Rebind the list-screen keys (see [Rebinding keys]#rebinding-keys) |
 
@@ -42,6 +44,7 @@ The environment variables below remain available and win over the file.
 | ------------------------ | ------------------------------------------------------------------- |
 | `PANDORA_LOCK_MINUTES`   | Idle minutes before the screen locks (default `5`, `0` disables)    |
 | `PANDORA_MASTER_PASSWORD` | CLI only: the master password when there is no terminal (visible to your user's other processes; a warning is printed). Removed from the environment of `pandora run` children |
+| `PANDORA_VAULT`          | The vault file, like `vault_path` (an absolute path or `~/…`); an invalid value is reported and ignored |
 | `PANDORA_ASCII=1`        | Draw with plain ASCII; also used automatically when the locale is not UTF-8 |
 | `NO_COLOR`               | Any non-empty value turns colour off (also `TERM=dumb`); the selected row is then marked with `▌` (`>` in ASCII mode) and expired secrets show `◷!` in compact rows |
 

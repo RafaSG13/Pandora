@@ -8,11 +8,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"unicode"
 	"unicode/utf8"
 
@@ -122,12 +124,75 @@ var session struct {
 	wrapped []byte
 }
 
-func vaultPath() (string, error) {
+const (
+	vaultName   = "vault.json"
+	backupName  = "vault.json.bak"
+	corruptName = "vault.json.corrupt"
+	maxLinkHops = 40
+)
+
+var customVault atomic.Value // string; "" means the default
+
+// SetVaultPath makes path the vault file; "" restores the default, vault.json
+// in the local config directory. path is absolute (internal/config checks it).
+// The backup, lock and audit log stay in the local config directory either way.
+// Callers set it once from the vault_path setting, before any other store call.
+func SetVaultPath(path string) { customVault.Store(path) }
+
+// stateDir is UserConfigDir()/pandora: the files that never leave this
+// machine (backup, lock, audit log) live there, wherever the vault is.
+func stateDir() (string, error) {
 	dir, err := os.UserConfigDir()
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(dir, "pandora", "vault.json"), nil
+	return filepath.Join(dir, "pandora"), nil
+}
+
+// localFile returns name inside stateDir.
+func localFile(name string) (string, error) {
+	dir, err := stateDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, name), nil
+}
+
+// VaultPath returns the vault file in use, with symlinks resolved, so writes
+// replace the link's target and never the link.
+func VaultPath() (string, error) {
+	p, _ := customVault.Load().(string)
+	if p == "" {
+		var err error
+		if p, err = localFile(vaultName); err != nil {
+			return "", err
+		}
+	}
+	return resolveLinks(p)
+}
+
+// resolveLinks follows symlinks in p. Unlike filepath.EvalSymlinks it accepts
+// a path that does not exist yet, or a link whose target does not exist yet:
+// the result is then the path the vault will be created at.
+func resolveLinks(p string) (string, error) {
+	for range maxLinkHops {
+		real, err := filepath.EvalSymlinks(p)
+		if err == nil {
+			return real, nil
+		}
+		if !errors.Is(err, fs.ErrNotExist) {
+			return "", err
+		}
+		target, err := os.Readlink(p)
+		if err != nil {
+			return p, nil // not a link, and not there yet
+		}
+		if !filepath.IsAbs(target) {
+			target = filepath.Join(filepath.Dir(p), target)
+		}
+		p = target
+	}
+	return "", errors.New("too many levels of symbolic links in the vault path")
 }
 
 // CheckOldData returns an error wrapping ErrOldVault, with the steps to carry
@@ -136,7 +201,7 @@ func vaultPath() (string, error) {
 // vault. Anything else, a damaged vault included, is left to the normal
 // paths and yields nil. Nothing is changed.
 func CheckOldData() error {
-	p, err := vaultPath()
+	p, err := VaultPath()
 	if err != nil {
 		return nil
 	}
@@ -147,18 +212,26 @@ func CheckOldData() error {
 		_, perr := parseVault(raw)
 		old = errors.Is(perr, ErrOldVault)
 	case os.IsNotExist(err):
-		_, serr := os.Stat(filepath.Join(filepath.Dir(p), "metadata.json"))
+		legacy, lerr := localFile("metadata.json")
+		if lerr != nil {
+			return nil
+		}
+		_, serr := os.Stat(legacy)
 		old = serr == nil
 	}
 	if !old {
 		return nil
 	}
-	return fmt.Errorf("%w. To keep your secrets: run 'pandora export --values -o FILE' with Pandora 0.7, move vault.json, vault.json.bak, audit.log and metadata.json (those that exist) out of %s, then run 'pandora import --values FILE' with this version", ErrOldVault, filepath.Dir(p))
+	dir, err := stateDir()
+	if err != nil {
+		return nil
+	}
+	return fmt.Errorf("%w. To keep your secrets: run 'pandora export --values -o FILE' with Pandora 0.7, move %s and the vault.json.bak, audit.log and metadata.json in %s (those that exist) out of the way, then run 'pandora import --values FILE' with this version", ErrOldVault, p, dir)
 }
 
 // Exists reports whether a vault file is present.
 func Exists() bool {
-	p, err := vaultPath()
+	p, err := VaultPath()
 	if err != nil {
 		return false
 	}
@@ -362,7 +435,7 @@ func (vf *vaultFile) setRecords(key []byte, recs []record) error {
 }
 
 func readVault() (vaultFile, error) {
-	p, err := vaultPath()
+	p, err := VaultPath()
 	if err != nil {
 		return vaultFile{}, err
 	}
@@ -451,7 +524,7 @@ func marshalVault(vf vaultFile) ([]byte, error) {
 }
 
 func writeVault(vf vaultFile) error {
-	p, err := vaultPath()
+	p, err := VaultPath()
 	if err != nil {
 		return err
 	}
@@ -459,7 +532,11 @@ func writeVault(vf vaultFile) error {
 	if err != nil {
 		return err
 	}
-	return writeFileAtomic(p, out)
+	bak, err := localFile(backupName)
+	if err != nil {
+		return err
+	}
+	return replaceFile(p, out, bak)
 }
 
 // commitVault writes vf as vault.json and then as vault.json.bak, so the
@@ -467,7 +544,7 @@ func writeVault(vf vaultFile) error {
 // backupErr: vault.json is committed but vault.json.bak still holds the
 // previous file (or vault.json.corrupt could not be removed).
 func commitVault(vf vaultFile) (backupErr, err error) {
-	p, err := vaultPath()
+	p, err := VaultPath()
 	if err != nil {
 		return nil, err
 	}
@@ -475,12 +552,20 @@ func commitVault(vf vaultFile) (backupErr, err error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := replaceFile(p, out, false); err != nil {
+	bak, err := localFile(backupName)
+	if err != nil {
 		return nil, err
 	}
-	backupErr = replaceFile(p+".bak", out, false)
+	corrupt, err := localFile(corruptName)
+	if err != nil {
+		return nil, err
+	}
+	if err := replaceFile(p, out, ""); err != nil {
+		return nil, err
+	}
+	backupErr = replaceFile(bak, out, "")
 	// A leftover vault.json.corrupt may hold the previous wrapping.
-	if err := os.Remove(p + ".corrupt"); err != nil && !os.IsNotExist(err) {
+	if err := os.Remove(corrupt); err != nil && !os.IsNotExist(err) {
 		backupErr = errors.Join(backupErr, err)
 	}
 	return backupErr, nil
@@ -673,15 +758,13 @@ func invisibleFormat(r rune) bool {
 	return false
 }
 
-// writeFileAtomic replaces path with data, first keeping the previous
-// contents as path+".bak".
-func writeFileAtomic(path string, data []byte) error { return replaceFile(path, data, true) }
-
 // replaceFile replaces path with data through a temp file and rename. The
 // temp file and then the directory are fsynced, so a crash leaves either the
-// old or the new file, never an empty one. keepBackup first saves the previous
-// contents as path+".bak".
-func replaceFile(path string, data []byte, keepBackup bool) error {
+// old or the new file, never an empty one. A non-empty backup first receives
+// the previous contents of path. The temp file sits next to path, as an
+// atomic rename requires; path must already be symlink-resolved, or the link
+// itself is replaced.
+func replaceFile(path string, data []byte, backup string) error {
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
@@ -702,9 +785,9 @@ func replaceFile(path string, data []byte, keepBackup bool) error {
 	if err := tmp.Close(); err != nil {
 		return err
 	}
-	if keepBackup {
+	if backup != "" {
 		if old, err := os.ReadFile(path); err == nil {
-			if err := replaceFile(path+".bak", old, false); err != nil {
+			if err := replaceFile(backup, old, ""); err != nil {
 				return err
 			}
 		}

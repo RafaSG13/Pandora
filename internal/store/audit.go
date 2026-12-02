@@ -33,11 +33,7 @@ var auditOn atomic.Bool
 func SetAuditEnabled(on bool) { auditOn.Store(on) }
 
 func auditPath() (string, error) {
-	p, err := vaultPath()
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(filepath.Dir(p), "audit.log"), nil
+	return localFile("audit.log")
 }
 
 // RecordAudit appends one entry to the audit log when auditing is enabled,
@@ -225,7 +221,7 @@ func stageAuditReseal(oldKey, newKey []byte) (stagedAudit, error) {
 			s.discard()
 			return stagedAudit{}, scErr
 		}
-		if err := replaceFile(p+".rotating", out, false); err != nil {
+		if err := replaceFile(p+".rotating", out, ""); err != nil {
 			s.discard()
 			return stagedAudit{}, err
 		}

@@ -12,7 +12,7 @@ import (
 // file valid JSON so only the AEAD tag catches it.
 func damageVaultData(t *testing.T) {
 	t.Helper()
-	p, _ := vaultPath()
+	p, _ := VaultPath()
 	vf, err := parseVault(mustRead(t, p))
 	if err != nil {
 		t.Fatal(err)

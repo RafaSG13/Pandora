@@ -30,13 +30,15 @@ func (a *app) warnEnv(name string) {
 	fmt.Fprintf(a.err, "pandora: warning: %s read from %s; other processes of your user may be able to read it\n", what, name)
 }
 
-// unlock makes the vault usable: it asks for the master password (or reads it
+// unlock makes the vault usable: it points the store at the configured vault
+// file (vault_path), asks for the master password (or reads it
 // from PANDORA_MASTER_PASSWORD when there is no terminal) and, on the very
 // first run, creates the vault. Data from Pandora 0.7 or earlier is refused
 // with the steps to carry it over. It is a no-op when the vault is already
 // unlocked. Once the vault is open it applies the settings that store
 // behaviour depends on (history depth, audit log) from config.json.
 func (a *app) unlock() error {
+	a.useVault()
 	if !store.IsUnlocked() {
 		if err := store.CheckOldData(); err != nil {
 			return err
@@ -140,6 +142,7 @@ func (a *app) cmdPasswd(args []string) error {
 	if !a.isTTY() {
 		return errors.New("passwd needs a terminal")
 	}
+	a.useVault()
 	if !store.Exists() {
 		return errors.New("no vault yet: run pandora once to create one")
 	}
