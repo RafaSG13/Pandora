@@ -82,7 +82,6 @@ nav:
   - Project:
       - Architecture: ARCHITECTURE.md
       - QA checklist: QA.md
-      - Roadmap: ROADMAP.md
       - Changelog: https://github.com/RafaSG13/Pandora/blob/main/CHANGELOG.md
       - Contributing: https://github.com/RafaSG13/Pandora/blob/main/CONTRIBUTING.md
       - Security policy: https://github.com/RafaSG13/Pandora/blob/main/SECURITY.md

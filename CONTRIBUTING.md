@@ -1,6 +1,6 @@
 # Contributing to Pandora
 
-Thanks for helping out. Bug reports, fixes and ideas from [docs/ROADMAP.md](docs/ROADMAP.md) are all welcome.
+Thanks for helping out. Bug reports, fixes and ideas are all welcome.
 
 ## Getting started
 

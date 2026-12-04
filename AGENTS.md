@@ -34,7 +34,8 @@ internal/store  (no UI deps)
 - `internal/secretclip/` `secretclip.Write`: concealed clipboard copy per OS (`clipboard_{darwin,windows,other}.go`); the TUI wraps it as `writeSecretClipboard` (stub it in tests) and the CLI as `app.copySecret`.
 - `internal/gen/` `crypto/rand` secret generator; `internal/version/` build metadata.
 - `internal/config/` `config.json` loader (`Load` → `Settings` + warnings; env > file > default, never fails). The TUI reads it once in `New` (`model.cfg`; `useGlyphs` applies `ascii`), the CLI through `app.loadConfig`. Tests that run `gen` or `config` must call `isolate(t)` so they never read the developer's real file; a new setting needs a key in `config.Keys`, a case in `set` and `Get`, and a row in `docs/reference/configuration.md` (`scripts/docsgen` tests fail without it).
-- `docs/` the documentation site (MkDocs Material, `mkdocs.yml`, published to GitHub Pages by `.github/workflows/docs.yml`): `getting-started/`, `concepts/`, `security/` (threat model, cryptography, vault format, sharing), `guides/`, `reference/`, plus `ARCHITECTURE.md`, `ROADMAP.md`, `QA.md`. `reference/cli-flags.md` is generated: run `go run ./scripts/docsgen` after changing a command or flag (a test fails when it is stale). Changing crypto, the vault format or the share protocol means updating `docs/security/`. Preview: `pip install -r requirements-docs.txt && mkdocs serve`. `scripts/release-notes.sh`.
+- `docs/` the documentation site (MkDocs Material, `mkdocs.yml`, published to GitHub Pages by `.github/workflows/docs.yml`): `getting-started/`, `concepts/`, `security/` (threat model, cryptography, vault format, sharing), `guides/`, `reference/`, plus `ARCHITECTURE.md`, `QA.md`. `reference/cli-flags.md` is generated: run `go run ./scripts/docsgen` after changing a command or flag (a test fails when it is stale). Changing crypto, the vault format or the share protocol means updating `docs/security/`. Preview: `pip install -r requirements-docs.txt && mkdocs serve`. `scripts/release-notes.sh`.
+- `roadmap/` (git-ignored, never committed or linked from the docs): the roadmap, `roadmap/index.html`, one self-contained page in the Pandora style (Index table, release progress, dependency graph, collapsible items, filters and search). Every roadmap is written this way: plain HTML content in `<main id="content">` that the page's script decorates; no Markdown roadmap.
 
 ## Development Commands
 
@@ -80,13 +81,13 @@ Env vars: `PANDORA_MASTER_PASSWORD` (CLI, no terminal), `PANDORA_PASSPHRASE` (ag
 - `internal/store/vault.go` (format v3, KDF, session, manifest, `VaultPath`/`SetVaultPath`, `replaceFile`, `CheckOldData`), `secrets.go` (CRUD, `MaxValueBytes`), `history.go`, `restore.go`, `rotate.go`, `recover.go`.
 - `internal/cli/registry.go` (command table), `unlock.go`, `transfer.go` (export/import, `parseExport`), `completion.go`.
 - `internal/tui/model.go`, `update.go`, `view.go`, `secretfield.go` (secret textarea, masking, reveal helpers).
-- `docs/ARCHITECTURE.md`, `docs/ROADMAP.md`, `CONTRIBUTING.md`, `SECURITY.md`, `.goreleaser.yaml`, `.github/workflows/{ci,release}.yml`.
+- `docs/ARCHITECTURE.md`, `roadmap/index.html` (local only), `CONTRIBUTING.md`, `SECURITY.md`, `.goreleaser.yaml`, `.github/workflows/{ci,release}.yml`.
 
 ## Runtime/Tooling Preferences
 
 - Go toolchain only (no Bun/Node); Go modules, no vendoring. `golang.org/x/crypto` (argon2, chacha20poly1305), `filippo.io/age` (exports and sharing), Charm libraries (`bubbletea`, `bubbles`, `lipgloss`).
 - Releases are CGO-off cross-builds via GoReleaser. To cut one: rename `## [Unreleased]` in `CHANGELOG.md` to `## [X.Y.Z] - date` (the heading format matters to `scripts/release-notes.sh`), merge, then `git tag vX.Y.Z && git push origin vX.Y.Z`; the workflow publishes archives, checksums, notes and the Homebrew formula. Don't push a tag without being asked.
-- Roadmap work (`docs/ROADMAP.md`): pick the first `todo` item whose dependencies are `done`, produce a plan, and stop for the item's "Ask the user" questions before coding. Done means the Acceptance list holds, the program was actually run (TUI in a pty, CLI against a temp `HOME`), docs/CHANGELOG are updated and the item's status is flipped.
+- Roadmap work (`roadmap/index.html`, local and git-ignored): pick the first `todo` item whose dependencies are `done`, produce a plan, and stop for the item's "Ask the user" questions before coding. Done means the Acceptance list holds, the program was actually run (TUI in a pty, CLI against a temp `HOME`), docs/CHANGELOG are updated and the item's status is flipped in both the Index row and the item's Status line. New items need an Index row (ID, Item, Release, Size, Depends, Status) and an `<h3>` section, or the graph and filters miss them.
 
 ## Testing & QA
 

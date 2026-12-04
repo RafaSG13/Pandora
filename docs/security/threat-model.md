@@ -67,4 +67,4 @@ Pandora 0.7 and earlier kept the values in the OS keyring. It added little: the 
 - The clipboard helper is a second short-lived process. If it cannot start, or the machine sleeps or shuts down before the deadline, the copy stays on the clipboard until something replaces it.
 - The concealed clipboard marker helps only with managers that honour it. On macOS each copy starts `osascript` (about 100 ms); if it fails, the copy falls back to an unmarked write.
 - Deleting a secret rewrites `vault.json`, but that is not secure erasure on SSD or APFS, and older copies (`vault.json.bak`, backups) keep it until replaced.
-- No independent security audit is on record. A security review is part of the [1.0 gate](../ROADMAP.md); until then, the design is documented here so that it can be reviewed, and reviews are welcome.
+- No independent security audit is on record. A security review is part of the 1.0 gate; until then, the design is documented here so that it can be reviewed, and reviews are welcome.

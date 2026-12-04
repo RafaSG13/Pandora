@@ -142,7 +142,7 @@ Full documentation lives at **[https://rafasg13.github.io/Pandora/](https://rafa
 - [How Pandora works](docs/concepts/overview.md), [threat model](docs/security/threat-model.md), [cryptography](docs/security/cryptography.md) and [vault format](docs/security/vault-format.md)
 - [Command-line guide](docs/reference/cli.md), [scripting and CI](docs/guides/scripting-and-ci.md) and [configuration](docs/reference/configuration.md)
 - [Sharing secrets between machines](docs/security/sharing.md), [backup and recovery](docs/guides/backup-and-recovery.md), [importing from other tools](docs/guides/importing.md)
-- [Architecture](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), [contributing](CONTRIBUTING.md), [changelog](CHANGELOG.md) and [security policy](SECURITY.md)
+qqqqqqqqq- [Architecture](docs/ARCHITECTURE.md), [contributing](CONTRIBUTING.md), [changelog](CHANGELOG.md) and [security policy](SECURITY.md)
 
 ## Command line
 
