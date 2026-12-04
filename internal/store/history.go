@@ -132,5 +132,6 @@ func RestoreVersion(title string, back int) error {
 	history = append(history, r.History[:back-1]...)
 	history = append(history, r.History[back:]...)
 	r.Value, r.History, r.Updated = chosen.Value, history, today
+	r.Modified = time.Now().UnixNano()
 	return saveRecords(recs)
 }

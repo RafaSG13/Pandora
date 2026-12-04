@@ -73,6 +73,7 @@ nav:
       - Backup and recovery: guides/backup-and-recovery.md
       - Importing from other tools: guides/importing.md
       - History and audit log: guides/history-and-audit.md
+      - Syncing between machines: guides/sync.md
   - Reference:
       - Command-line guide: reference/cli.md
       - Command flags: reference/cli-flags.md

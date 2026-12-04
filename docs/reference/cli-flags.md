@@ -22,6 +22,7 @@ Commands:
   env         Print secrets as KEY=value dotenv lines
   export      Export metadata, or encrypted metadata and values
   import      Import a Pandora export, a dotenv file or a Bitwarden JSON export
+  merge       Merge sync conflict copies or other vault files into the vault
   id          Print this vault's share key (give it to the machines that send you secrets)
   peer        Manage the vaults trusted to share secrets with this one (add, list, rm)
   doctor      Check vault.json and its backup
@@ -187,6 +188,16 @@ Usage: pandora import FILE [--format FORMAT] [--values] [--overwrite] [--dry-run
     	replace secrets that already exist instead of skipping them
   -values
     	restore the values in an encrypted Pandora export or a share made with --to
+```
+
+## `pandora merge`
+
+```text
+Usage: pandora merge [--base FILE] [--into FILE] [OTHER...]
+  -base string
+    	common ancestor file (default: the last synced vault; none with --into)
+  -into string
+    	vault file to merge into and rewrite (default: the vault)
 ```
 
 ## `pandora id`

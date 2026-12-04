@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -53,6 +54,8 @@ func (m model) view() string {
 		return m.placeModal(m.renderViewer())
 	case modePicker:
 		return m.placeModal(m.renderPicker())
+	case modeMerge:
+		return m.placeModal(m.renderConfirmMerge())
 	case modeHelp:
 		return m.placeModal(m.renderHelpOverlay())
 	}
@@ -573,6 +576,39 @@ func (m model) renderConfirmDelete() string {
 	return modalStyle.BorderForeground(danger).Width(m.modalWidth()).Render(body)
 }
 
+// mergeNote explains the merge offer; it is shown under the copies' names.
+const mergeNote = "Merging keeps every secret. Where both sides changed one, the newer change wins and the other value goes to its history. The copies are deleted afterwards."
+
+// renderConfirmMerge offers to merge the conflict copies a sync tool left
+// next to the vault. Up to three names are listed, fewer when the window is
+// too short for them.
+func (m model) renderConfirmMerge() string {
+	inner := m.modalWidth() - 8
+	n := len(m.mergeCopies)
+	what := "copies"
+	if n == 1 {
+		what = "copy"
+	}
+	intro := textStyle.Width(inner).Render(fmt.Sprintf("A sync tool left %d conflicting %s of the vault:", n, what))
+	note := subtleStyle.Width(inner).Render(mergeNote)
+	// Frame (border and padding: 4), title and two blank lines, and below the
+	// dialog placeModal's blank line and the key help (2).
+	room := m.height - 4 - 3 - 2 - lipgloss.Height(intro) - lipgloss.Height(note)
+	shown := max(1, min(n, 3, room))
+	if shown < n {
+		shown = max(1, min(shown, room-1)) // leave a row for "+N more"
+	}
+	lines := []string{lipgloss.NewStyle().Bold(true).Foreground(accent).Render("Sync conflict"), "", intro}
+	for _, c := range m.mergeCopies[:shown] {
+		lines = append(lines, textStyle.Render(truncate(filepath.Base(c), inner)))
+	}
+	if shown < n {
+		lines = append(lines, subtleStyle.Render(fmt.Sprintf("+%d more", n-shown)))
+	}
+	lines = append(lines, "", note)
+	return modalStyle.Width(m.modalWidth()).Render(lipgloss.JoinVertical(lipgloss.Left, lines...))
+}
+
 // helpGroup is one titled block of the help overlay.
 type helpGroup struct {
 	title string
@@ -730,6 +766,8 @@ func (m model) renderHelp() string {
 		keys = [][2]string{{"↑/↓ pgup/pgdn", "scroll"}, {"c", "copy"}, {"esc", "close"}}
 	case modePicker:
 		keys = [][2]string{{"↑/↓", "choose"}, {"enter", "apply"}, {"esc", "close"}}
+	case modeMerge:
+		keys = [][2]string{{"y", "merge"}, {"any other key", "not now"}}
 	case modeHelp:
 		keys = [][2]string{{"any key", "close"}}
 		if m.helpScrollable() {

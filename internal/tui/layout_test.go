@@ -254,6 +254,13 @@ func TestEveryModeFitsTheWindow(t *testing.T) {
 	fitsWindow(t, "help", press(withHistory, "?"))
 	fitsWindow(t, "viewer", press(withHistory, "V"))
 	fitsWindow(t, "picker", press(withHistory, "f"))
+	merging := withHistory.(model)
+	merging.mode = modeMerge
+	merging.mergeCopies = []string{"/sync/vault 2.json", "/sync/vault (conflicted copy 2026-12-03).json",
+		"/sync/vault.sync-conflict-20261203-101010-" + longTitle + ".json", "/sync/vault 3.json", "/sync/vault 4.json"}
+	fitsWindow(t, "merge confirmation", merging)
+	merging.mergeCopies = merging.mergeCopies[:1]
+	fitsWindow(t, "merge confirmation of one copy", merging)
 	long := seed(t, newTestModel(t), store.SecretMeta{Title: "long", Category: "X"}, numberedLines(100))
 	fitsWindow(t, "viewer of a long value", press(long, "V"))
 	fitsWindow(t, "picker with many entries", press(seedCategories(t, 30), "f"))

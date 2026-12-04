@@ -111,6 +111,9 @@ type record struct {
 	// Added is when the record was created (Unix nanoseconds): it keeps the
 	// order secrets were added in among those with the same Created date.
 	Added int64 `json:"added,omitempty"`
+	// Modified is when the record last changed (Unix nanoseconds); a merge
+	// keeps the newer side. 0 in records written before 0.9.
+	Modified int64 `json:"modified,omitempty"`
 	// History holds the previous values, newest first (see history.go).
 	History []version `json:"history,omitempty"`
 	SecretMeta
@@ -536,6 +539,9 @@ func writeVault(vf vaultFile) error {
 	if err != nil {
 		return err
 	}
+	if err := beforeVaultWrite(p, out); err != nil {
+		return err
+	}
 	return replaceFile(p, out, bak)
 }
 
@@ -558,6 +564,9 @@ func commitVault(vf vaultFile) (backupErr, err error) {
 	}
 	corrupt, err := localFile(corruptName)
 	if err != nil {
+		return nil, err
+	}
+	if err := beforeVaultWrite(p, out); err != nil {
 		return nil, err
 	}
 	if err := replaceFile(p, out, ""); err != nil {

@@ -48,6 +48,7 @@ func RestoreSecrets(entries []Restore) error {
 				return err
 			}
 			r := record{ID: id, Added: now.UnixNano() + int64(k), SecretMeta: e.Meta}
+			r.Modified = r.Added
 			if e.Value != nil {
 				r.Value = *e.Value
 			}
@@ -58,6 +59,7 @@ func RestoreSecrets(entries []Restore) error {
 			recs[i].replaceValue(*e.Value, today)
 		}
 		recs[i].SecretMeta = e.Meta
+		recs[i].Modified = now.UnixNano()
 	}
 	return saveRecords(recs)
 }

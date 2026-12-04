@@ -311,7 +311,11 @@ func zshSpecs(c command) []string {
 	}
 	switch c.args.kind {
 	case argTitle, argFile, argChoice, argText:
-		specs = append(specs, shQuote("1"+zshAction(c.args, "argument")))
+		pos := "1"
+		if c.variadic {
+			pos = "*"
+		}
+		specs = append(specs, shQuote(pos+zshAction(c.args, "argument")))
 	case argCommand:
 		specs = append(specs, `'*:: :_normal'`)
 	}

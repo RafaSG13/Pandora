@@ -60,3 +60,7 @@ The interface needs at least 60×18 characters and shows `Terminal too small` be
 ## Delete confirmation
 
 `y` deletes; any other key cancels.
+
+## Sync conflict
+
+Shown when a sync tool left conflict copies next to the vault (see [Syncing between machines](../guides/sync.md)). `y` merges them into the vault and deletes them; any other key leaves them, and the dialog is not shown again for the same copies.

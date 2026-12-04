@@ -71,7 +71,8 @@ func SaveSecret(meta SecretMeta, value string) error {
 	if err != nil {
 		return err
 	}
-	return saveRecords(append(recs, record{ID: id, Value: value, Added: time.Now().UnixNano(), SecretMeta: meta}))
+	now := time.Now().UnixNano()
+	return saveRecords(append(recs, record{ID: id, Value: value, Added: now, Modified: now, SecretMeta: meta}))
 }
 
 // GetSecretValue returns the value of the secret titled title, or ErrNotFound.
@@ -127,6 +128,7 @@ func UpdateSecret(oldTitle string, meta SecretMeta, newValue *string) error {
 	meta.Created = recs[idx].Created
 	meta.Updated = today
 	recs[idx].SecretMeta = meta
+	recs[idx].Modified = time.Now().UnixNano()
 	return saveRecords(recs)
 }
 

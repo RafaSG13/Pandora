@@ -79,9 +79,9 @@ Never touch the real keychain, config directory or clipboard. Use `keyring.MockI
 | R-35 | Security review fixes (2026-11-28) | 0.7.0 | M | R-33, R-34 | done |
 | R-36 | CI and release supply chain | 0.7.0 | S | – | done |
 | R-52 | TUI polish and known bugs | 0.7.0 | S | – | done |
-| R-58 | Vault v3: values inside `vault.json`, per-record layout | 0.8.0 | L | – | in-progress (code, tests and docs done; the author's real 0.7.0 → 0.8.0 export/import on macOS pending) |
+| R-58 | Vault v3: values inside `vault.json`, per-record layout | 0.8.0 | L | – | done (0.8.0) |
 | R-59 | Vault location (`vault_path`, symlink-safe writes, local side files) | 0.8.0 | M | R-58 (soft) | done (Unreleased) |
-| R-41 | Folder sync and vault merge (`pandora merge`) | 0.9.0 | L | R-58, R-59 | todo |
+| R-41 | Folder sync and vault merge (`pandora merge`) | 0.9.0 | L | R-58, R-59 | done (Unreleased) |
 | R-50 | API freeze audit (CLI, JSON, exit codes, formats) | 0.10.0 | M | R-25, R-28, R-30, R-24, R-32, R-33, R-34, R-58, R-59, R-41 | todo |
 | R-51 | Format compatibility test corpus | 0.10.0 | M | R-24, R-33, R-34, R-58 | todo |
 | R-56 | Fuzz tests for untrusted-input parsers (`parseVault`, `parseExport`, `parseDotenv`, `parseBitwardenJSON`, `OpenShare`, the merge engine) | 0.10.0 | M | R-58 (soft), R-41 (soft) | todo |
@@ -617,7 +617,7 @@ Left out on purpose (documented or kept on this roadmap): size limits of chunk c
 Values move from the OS keyring into the encrypted vault file. Decided on 2026-11-29 after reviewing why the keyring was kept (the analysis is in R-58 *Why*); biometric or other quick unlock is explicitly not wanted (see [Not planned](#not-planned)).
 
 ### R-58 Vault v3: values inside `vault.json`
-**Status** in-progress (code, tests and docs done; the author's real 0.7.0 → 0.8.0 export/import on macOS pending) · **Size** L · **Depends** –
+**Status** done (0.8.0) · **Size** L · **Depends** –
 
 **Why.** Values are already sealed under the data key before they reach the keyring, so the keyring adds almost no protection and costs a lot.
 - *No real extra barrier.* `zalando/go-keyring` on macOS shells out to `/usr/bin/security add-generic-password -U -s … -a … -w …` without `-T` (`keyring_darwin.go`, v0.2.8), so the item's ACL trusts `/usr/bin/security` and any process of the user reads it with `security find-generic-password -w`, no prompt. Secret Service (Linux) and wincred (Windows) have no per-application isolation either. The barrier is the master password and Argon2id, as for the file.
@@ -685,35 +685,36 @@ Values move from the OS keyring into the encrypted vault file. Decided on 2026-1
 Decided on 2026-11-29: the user may keep the vault in a shared, synced folder, and Pandora merges concurrent edits (R-41). Pandora never moves the file itself: no SSH, no git, no network (SSH sync was considered and dropped, see [Not planned](#not-planned)). Git still works as a transport with the same merge, for whoever wants it.
 
 ### R-41 Folder sync and vault merge
-**Status** todo · **Size** L · **Depends** R-58, R-59
+**Status** done (Unreleased) · **Size** L · **Depends** R-58, R-59
 
 **Why.** The same secrets (tokens, keys) on several machines, updated on any of them. After R-58 the vault is one self-contained encrypted file and after R-59 it can live in any folder. A folder-sync tool (Syncthing, iCloud Drive, Dropbox, Nextcloud) then moves it with no network code in Pandora, which is how KeePassXC syncs. What is missing is the merge: when two machines edit before the tool syncs, the tool keeps one file and leaves the other as a conflict copy, and today the user would lose one side. (Replaces the earlier plan of a separate age-encrypted sync file next to a keyring-backed vault.)
 
 **Scope.**
 - **Merge engine** in `store`: three-way merge by record ID of a base, ours and theirs, all v3 files under the same data key. The base gives deletions, so no tombstones are needed:
   - changed on one side only → that side; the same change on both → it;
-  - changed differently on both → the newer `Updated` wins and the other value goes into that record's history (R-24); reported;
+  - changed differently on both → the newer change (the record's `modified` timestamp) wins and the other value goes into that record's history (R-24); reported;
   - deleted on one side, changed on the other → keep the changed record; reported;
   - added on both sides with the same title (different IDs) → keep both, the incoming one renamed `Title (2)`; reported;
   - the manifest is recomputed and sealed;
   - `kdf`, `wrapped_key` or `sharing` changed on one side only → that side; changed on both, or the sides use different data keys (a `--rotate-key` on one machine) → refuse and change nothing;
   - reports name titles only, never values.
-- **Local base.** `vault.synced.json` in the local config directory (an R-59 side file, never in the synced folder): the last vault content this machine knows the other side also had. It is replaced after every merge and whenever Pandora loads a vault file it did not write itself (R-27's `Stamp` changed) and no conflict copy exists. Without a base the merge is two-way: a union, deletions cannot be detected and are reported as "may have come back".
+- **Local base.** `vault.synced.json` in the local config directory (an R-59 side file, never in the synced folder): the last vault content this machine knows the other side also had. After a merge of exactly one file it is replaced by that file (the merged result may hold changes the other machine lacks), and it is replaced whenever Pandora loads a vault file it did not write itself (R-27's `Stamp` changed) and no conflict copy exists. Without a base the merge is two-way: a union, deletions cannot be detected and are reported as "may have come back".
 - **Conflict copies.** At unlock and on a `Stamp` change, look next to the vault for the names the common tools use: Syncthing `vault.sync-conflict-*.json`, Dropbox `vault (* conflicted copy*).json`, Nextcloud `vault (conflicted copy*).json`, iCloud `vault 2.json`. The TUI offers to merge them and the CLI warns on stderr; `pandora merge` does it. A conflict copy is deleted only after the merged vault is written.
-- **CLI.** `pandora merge [--base FILE] [--into FILE] OTHER...` merges each `OTHER` into `--into` (default: the vault) using `--base` (default: `vault.synced.json`). Exit 0 merged, 1 refused (nothing written), 2 usage.
+- **CLI.** `pandora merge [--base FILE] [--into FILE] [OTHER...]` merges each `OTHER` (default: the conflict copies next to the vault) into `--into` (default: the vault) using `--base` (default: `vault.synced.json`; none with `--into`). Exit 0 merged, 1 refused (nothing written), 2 usage.
 - **Git, for whoever wants it.** The same command is a git merge driver: `.gitattributes` `vault.json merge=pandora` and `git config merge.pandora.driver "pandora merge --base %O --into %A %B"`. A guide section shows it; Pandora never runs git.
 - A running TUI picks up a synced file through `Stamp`; a synced key rotation locks it with `ErrKeyChanged`, as today.
 - The master password for `merge` comes from the terminal or `PANDORA_MASTER_PASSWORD` (R-46 would remove the prompt).
 
 **Decisions.**
-- Conflict rule (decided 2026-11-29): the most recent `Updated` wins and history keeps the loser. The guide documents the case: clock skew between machines can make the older edit win; the other value is then one step back in the secret's history (`pandora history`, `pandora restore`, the TUI history view), never lost.
+- Conflict rule (decided 2026-11-29, refined 2026-12-03): the newer change wins and history keeps the loser. "Newer" is the record's `modified` timestamp (Unix nanoseconds, set on every change; `updated` holds only a day), falling back to `updated` for records written before 0.9. The guide documents the case: clock skew between machines can make the older edit win; the other value is then one step back in the secret's history (`pandora history`, `pandora restore`, the TUI history view), never lost.
+- Base after a merge (decided 2026-12-03): the merged-in file, not the merge result, so changes only this machine has are never taken as known to the other side and silently reverted later.
 - Detection is by file name only, never by scanning the whole folder; unknown tools still work through `pandora merge OTHER`.
 - The guide recommends Syncthing (machine to machine, no cloud) and warns about iCloud "Optimise Mac storage" evicting the file.
 - Old copies: sync tools with versioning and git keep old `vault.json` files that open with the password they had, and `passwd` alone keeps the data key. The guide says to use `passwd --rotate-key` after a suspected leak.
 
 **Acceptance.**
 - Engine tests: edits to different secrets, to the same secret, delete against edit, same-title adds, a missing base (two-way), and a key rotation on one side (refused, nothing written); every overwritten value ends in history; the result loads and its manifest verifies.
-- Two simulated machines (two `HOME`s sharing a temp folder, a Syncthing-style conflict copy created by the test) converge after `pandora merge`, the conflict copy is gone, and `vault.synced.json` matches on both.
+- Two simulated machines (two `HOME`s sharing a temp folder, a Syncthing-style conflict copy created by the test) converge after `pandora merge`, the conflict copy is gone, the merging machine's base is the merged-in copy and the other machine's base becomes the merged vault after its next command.
 - The git driver line merges two temp clones with the real `git` binary (skipped when git is missing).
 - A wrong password exits 1 and changes nothing; no file in the synced folder contains a plaintext title or value.
 - Run for real: the TUI offers the merge when a conflict copy appears next to the vault.

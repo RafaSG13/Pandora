@@ -51,8 +51,9 @@ Pandora keeps API keys, tokens and passwords out of dotfiles, shell history and 
 - **Secret generator** — `ctrl+g` in the form fills a random password or token (length and charset selectable); `pandora gen` does the same from the shell.
 - **Idle lock** — after 5 idle minutes everything is masked, the secrets are dropped from memory, a pending clipboard is cleared, and the master password is required again.
 - **Polished interface** — per-category colours (or none, with `NO_COLOR`), full-row selection, bordered detail card, toasts, compact mode (`t`), mouse support, and an ASCII fallback.
-- **Command-line mode** — `list`, `get`, `add`, `rm`, `run`, `env`, `expiring`, `gen`, `passwd`, encrypted `export`/`import`, `doctor` and shell completions.
+- **Command-line mode** — `list`, `get`, `add`, `rm`, `run`, `env`, `expiring`, `gen`, `passwd`, encrypted `export`/`import`, `merge`, `doctor` and shell completions.
 - **Safe vault handling** — atomic writes with a `vault.json.bak` backup; a corrupt or tampered file is reported, never overwritten. The vault file can live anywhere (`vault_path`, e.g. a synced folder); symlinks are followed.
+- **Folder sync** — keep the vault in Syncthing, iCloud Drive, Dropbox, Nextcloud or git; edits made on two machines at once are merged (`pandora merge`, or one key in the interface), and a value that loses a conflict stays in the secret's history.
 - **Single binary, no network, no telemetry.**
 
 ## Screenshots

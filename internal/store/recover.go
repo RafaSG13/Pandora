@@ -181,5 +181,8 @@ func RestoreVaultBackup(password string) error {
 		}
 	}
 
+	if err := noteOwnWrite(bak); err != nil {
+		return err
+	}
 	return replaceFile(p, bak, "")
 }

@@ -6,9 +6,12 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ### Added
 - `vault_path` setting (env `PANDORA_VAULT`): keep `vault.json` anywhere, for example in a synced folder. `~/` is expanded; a relative path is reported and ignored. `pandora doctor` prints the vault file in use, and `pandora config get vault_path` shows it.
+- **Folder sync with merge.** Keep the vault in a folder that Syncthing, iCloud Drive, Dropbox, Nextcloud or git moves between machines: when two machines changed it at once, Pandora finds the sync tool's conflict copy, warns on every command and offers the merge in the interface. `pandora merge` merges it (or any vault files you name) by secret: changes on both sides are kept, a secret changed on both keeps the newer change and the other value goes into its history, a secret deleted on one side but changed on the other is kept, and two new secrets with one title are both kept (`Title (2)`). Files with a different data key, or a master password changed on both sides, are refused and nothing is written. `pandora merge --base %O --into %A %B` works as a git merge driver. See the new *Syncing between machines* guide.
 
 ### Changed
 - The backup (`vault.json.bak`), `vault.lock` and the audit log always stay in the local config folder, wherever the vault is.
+- Each secret records when it last changed (`modified`, inside the encrypted record), so a merge knows the newer side. Pandora 0.8 reads such vaults and drops the field when it saves that secret.
+- Two local files support folder sync: `vault.synced.json` (the merge base) and `vault.written` (hashes of the vault files this machine wrote), both in the local config folder.
 
 ### Fixed
 - A `vault.json` that is a symlink stays a symlink: saving writes to the link's target instead of replacing the link with a regular file.
