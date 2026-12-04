@@ -77,7 +77,7 @@ QA vX.Y.Z — <date>
 - Findings: …
 ```
 
-Anything that fails and needs code becomes a new item in [ROADMAP.md](ROADMAP.md).
+Anything that fails and needs code becomes a new roadmap item.
 
 ## Results log
 

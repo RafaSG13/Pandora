@@ -100,7 +100,7 @@ Every command and flag, the configuration file and the keybindings.
 </div>
 
 !!! warning "Pandora is pre-1.0"
-    The command line, the JSON formats and the vault format may still change between minor versions. The [roadmap](ROADMAP.md) tracks what must be frozen before 1.0.
+    The command line, the JSON formats and the vault format may still change between minor versions; they are frozen before 1.0.
 
 To report a vulnerability, follow the [security policy](https://github.com/RafaSG13/Pandora/blob/main/SECURITY.md).
 
