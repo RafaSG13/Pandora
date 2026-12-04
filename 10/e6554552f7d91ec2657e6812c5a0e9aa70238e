@@ -1,0 +1,81 @@
+docs/reference/cli-flags.md
+  h_e81853c41416fb 201-202
+  h_e81853c41416fb 25,193-200
+AGENTS.md
+  h_e81853c41416fb 31
+CHANGELOG.md
+  h_e81853c41416fb 9,13-14
+README.md
+  h_e81853c41416fb 54,56
+docs/ARCHITECTURE.md
+  h_e81853c41416fb 29,47-48,156,178
+docs/QA.md
+  h_e81853c41416fb 16
+docs/ROADMAP.md
+  h_e81853c41416fb 82,84,620,688,695,701,703,709-710,717
+docs/guides/sync.md
+  h_e81853c41416fb 1-96
+docs/reference/cli.md
+  h_e81853c41416fb 21
+docs/reference/keybindings.md
+  h_e81853c41416fb 63-66
+docs/security/threat-model.md
+  h_e81853c41416fb 43,62
+docs/security/vault-format.md
+  h_e81853c41416fb 18-19,50,62
+internal/cli/cli.go
+  h_e81853c41416fb 89-91
+internal/cli/completion.go
+  h_e81853c41416fb 314-318
+internal/cli/main_test.go
+  h_e81853c41416fb 1-16
+internal/cli/merge.go
+  h_e81853c41416fb 1-107
+internal/cli/merge_test.go
+  h_e81853c41416fb 1-262
+internal/cli/registry.go
+  h_e81853c41416fb 45-52,175-184
+internal/cli/unlock.go
+  h_e81853c41416fb 7-8,50,57-59,67-92,95,110
+internal/store/history.go
+  h_e81853c41416fb 135
+internal/store/location_test.go
+  h_e81853c41416fb 78
+internal/store/merge.go
+  h_e81853c41416fb 1-590
+internal/store/merge_test.go
+  h_e81853c41416fb 1-458
+internal/store/recover.go
+  h_e81853c41416fb 184-186
+internal/store/restore.go
+  h_e81853c41416fb 51,62
+internal/store/secrets.go
+  h_e81853c41416fb 74-75,131
+internal/store/sync.go
+  h_e81853c41416fb 1-182
+internal/store/vault.go
+  h_e81853c41416fb 114-116,542-544,569-571
+internal/tui/external_test.go
+  h_e81853c41416fb 4-5,119-218
+internal/tui/layout_test.go
+  h_e81853c41416fb 257-263
+internal/tui/model.go
+  h_e81853c41416fb 54,171-175,257-259
+internal/tui/update.go
+  h_e81853c41416fb 7,126-127,306,365,534-537,541,860-949
+internal/tui/view.go
+  h_e81853c41416fb 5,57-58,579-611,769-770
+mkdocs.yml
+  h_e81853c41416fb 76
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "10e6554552f7d91ec2657e6812c5a0e9aa70238e",
+  "prompts": {},
+  "humans": {
+    "h_e81853c41416fb": {
+      "author": "RafaSG13 <rafasrrg13@gmail.com>"
+    }
+  }
+}
