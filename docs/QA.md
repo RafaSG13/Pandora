@@ -13,6 +13,7 @@ Use a throwaway test vault: start with a clean `HOME`-level config (move `~/Libr
 | `pandora get NAME`, `pandora run -s NAME=VAR -- env` | Value printed / present only in the child's environment. |
 | `pandora export --values -o f`, then import into an empty vault | Round-trips; the file is not readable without the passphrase. |
 | Delete one record's line from `vault.json`, run `pandora list`, then `pandora doctor --fix` | `list` reports the vault as corrupt; `doctor --fix` restores `vault.json.bak` with its values and keeps `vault.json.corrupt`. |
+| Two config folders (`HOME=/tmp/a` and `HOME=/tmp/b`, both with `PANDORA_VAULT=/tmp/sync/vault.json`): change different secrets on each, keep one side as `vault.sync-conflict-x.json`, then `pandora merge` on the other | Any command warns about the conflict copy; `merge` keeps both changes and deletes the copy. With the TUI open, a new conflict copy brings up the "Sync conflict" dialog and `y` merges it. |
 | Once, upgrading from 0.7: `pandora export --values -o f` with 0.7.0, then any command with 0.8.0 on the same config folder | 0.8.0 refuses with the "made by Pandora 0.7 or earlier" message and changes nothing. |
 | Then move `vault.json*`, `audit.log*`, `metadata.json` aside and `pandora import --values f` with 0.8.0 | A new vault is created; every value matches the 0.7 one (`pandora get`). |
 | Idle lock (`PANDORA_LOCK_MINUTES=1`) | Unlock screen with an empty list; a key press does not unlock; the master password does; a wrong password stays locked. |

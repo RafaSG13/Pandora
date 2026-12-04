@@ -15,6 +15,8 @@ In `<user config dir>/pandora`, wherever the vault is:
 | `vault.lock` | Exclusive write lock (`flock`, or `LockFileEx` on Windows). Never deleted. The kernel drops the lock when a process dies, so there is no stale-lock cleanup. |
 | `config.json` | Optional settings. Never contains secrets. |
 | `audit.log`, `audit.log.1` | Optional encrypted audit log, rotated at 1 MiB. |
+| `vault.synced.json` | The merge base for [folder sync](../guides/sync.md): a byte copy of the last vault file this machine knows the other machines also had. Encrypted like `vault.json`. |
+| `vault.written` | The SHA-256 of the last 8 vault files this machine wrote, one per line, so Pandora can tell a file synced in from another machine from its own. |
 
 ## Structure
 
@@ -45,7 +47,7 @@ The file is pretty-printed JSON with sorted keys and **one record per line**. A 
 Each record is sealed on its own under the data key with a fresh nonce, with AAD `pandora-v3-record` followed by a zero byte and the record ID, so a ciphertext cannot be moved to another ID. Before sealing, the record's JSON is padded with spaces to a multiple of 256 bytes. The plaintext is:
 
 ```json
-{"value": "ghp_...", "added": 1763215200000000000,
+{"value": "ghp_...", "added": 1763215200000000000, "modified": 1763820000000000000,
  "title": "github-token", "category": "Tokens",
  "username": "rafa", "created": "2026-11-15", "updated": "2026-11-20",
  "expires": "2027-01-31", "notes": "https://github.com/settings/tokens",
@@ -57,6 +59,7 @@ Each record is sealed on its own under the data key with a fresh nonce, with AAD
 | ----- | ------- |
 | `value` | The secret's value: text up to 32 KB. Empty for a secret imported without values. |
 | `added` | When the record was created (Unix nanoseconds). Orders secrets with the same `created` date. |
+| `modified` | When the record last changed (Unix nanoseconds). A [merge](../guides/sync.md) keeps the newer side of a secret changed on two machines. Absent in records written before 0.9; the merge then compares `updated`. |
 | `title` | The secret's name, unique within the vault. |
 | `category`, `username`, `notes` | Free-form text. Never put a secret in the notes. |
 | `created`, `updated`, `expires` | `YYYY-MM-DD`. `updated` and `expires` are optional. |

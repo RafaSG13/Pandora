@@ -42,13 +42,14 @@ type flagSpec struct {
 // three cannot drift apart. A test checks the flags against the flag sets the
 // commands really define.
 type command struct {
-	name    string
-	aliases []string // extra names accepted by the dispatcher only
-	summary string
-	hidden  bool // dispatched but not shown in usage or completions
-	flags   []flagSpec
-	args    argSpec // what the positional arguments complete to
-	run     func(a *app, args []string) error
+	name     string
+	aliases  []string // extra names accepted by the dispatcher only
+	summary  string
+	hidden   bool // dispatched but not shown in usage or completions
+	flags    []flagSpec
+	args     argSpec // what the positional arguments complete to
+	variadic bool    // the positional arguments repeat
+	run      func(a *app, args []string) error
 }
 
 // shells lists the shells `pandora completion` can generate for.
@@ -170,6 +171,16 @@ func commands() []command {
 			},
 			args: argSpec{kind: argFile},
 			run:  (*app).cmdImport,
+		},
+		{
+			name: "merge", summary: "Merge sync conflict copies or other vault files into the vault",
+			flags: []flagSpec{
+				{names: []string{"base"}, help: "common ancestor file (default: the last synced vault; none with --into)", arg: argSpec{kind: argFile}},
+				{names: []string{"into"}, help: "vault file to merge into and rewrite (default: the vault)", arg: argSpec{kind: argFile}},
+			},
+			args:     argSpec{kind: argFile},
+			variadic: true,
+			run:      (*app).cmdMerge,
 		},
 		{name: "id", summary: "Print this vault's share key (give it to the machines that send you secrets)", run: (*app).cmdID},
 		{

@@ -28,7 +28,7 @@ internal/store  (no UI deps)
 ## Key Directories
 
 - `cmd/pandora/` entry point.
-- `internal/store/` `vault.go` (format, KDF, session, `CheckOldData`), `secrets.go` (CRUD), `history.go`, `restore.go`, `rotate.go`, `recover.go` (backup check/restore for `doctor`), `lock.go`, `audit.go`, `share.go`, `tags.go`, `dates.go`.
+- `internal/store/` `vault.go` (format, KDF, session, `CheckOldData`), `secrets.go` (CRUD), `history.go`, `restore.go`, `rotate.go`, `recover.go` (backup check/restore for `doctor`), `sync.go` (conflict copies, merge base, `SyncCheck`), `merge.go` (three-way merge by record ID, `MergeIntoVault`/`MergeFile`), `lock.go`, `audit.go`, `share.go`, `tags.go`, `dates.go`.
 - `internal/cli/` commands, registry, unlock/passwd, export/import (age), `run`, completion.
 - `internal/tui/` Bubble Tea UI: `model.go` (state, `New`, layout), `update.go` (`update`, `tick`, `lock`, auth, form), `view.go` (render, footer), `secretfield.go` (secret textarea helpers), `delegate.go` (list rows), `styles.go`, `icons.go` (`glyphSet` `g`, NO_COLOR), `expiry.go`.
 - `internal/secretclip/` `secretclip.Write`: concealed clipboard copy per OS (`clipboard_{darwin,windows,other}.go`); the TUI wraps it as `writeSecretClipboard` (stub it in tests) and the CLI as `app.copySecret`.

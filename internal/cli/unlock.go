@@ -4,6 +4,8 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"path/filepath"
+	"strings"
 
 	"github.com/RafaSG13/Pandora/internal/store"
 )
@@ -45,12 +47,15 @@ func (a *app) unlock() error {
 		}
 		var err error
 		if store.Exists() {
-			err = a.unlockExisting()
+			err = a.withPassword(store.Unlock)
 		} else {
 			err = a.createVault()
 		}
 		if err != nil {
 			return err
+		}
+		if !a.skipSyncWarning {
+			a.warnConflictCopies()
 		}
 	}
 	cfg := a.loadConfig()
@@ -59,10 +64,35 @@ func (a *app) unlock() error {
 	return nil
 }
 
-func (a *app) unlockExisting() error {
+// warnConflictCopies tells on stderr about conflict copies a sync tool left
+// next to the vault (store.SyncCheck, which also records the merge base).
+func (a *app) warnConflictCopies() {
+	copies, err := store.SyncCheck()
+	if err != nil {
+		fmt.Fprintf(a.err, "pandora: warning: could not check for sync conflict copies: %v\n", err)
+		return
+	}
+	if len(copies) == 0 {
+		return
+	}
+	names := make([]string, len(copies))
+	for i, c := range copies {
+		names[i] = filepath.Base(c)
+	}
+	what := "copies"
+	if len(copies) == 1 {
+		what = "copy"
+	}
+	fmt.Fprintf(a.err, "pandora: warning: a sync tool left %d conflict %s of the vault (%s); run 'pandora merge' to merge them\n", len(copies), what, strings.Join(names, ", "))
+}
+
+// withPassword runs try with the master password from PANDORA_MASTER_PASSWORD
+// or, on a terminal, with up to maxPasswordAttempts typed ones while try
+// returns store.ErrWrongPassword.
+func (a *app) withPassword(try func(pw string) error) error {
 	if pw := a.getenv(masterEnv); pw != "" {
 		a.warnEnv(masterEnv)
-		if err := store.Unlock(pw); errors.Is(err, store.ErrWrongPassword) {
+		if err := try(pw); errors.Is(err, store.ErrWrongPassword) {
 			return fmt.Errorf("wrong master password in %s", masterEnv)
 		} else if err != nil {
 			return err
@@ -77,7 +107,7 @@ func (a *app) unlockExisting() error {
 		if err != nil {
 			return err
 		}
-		err = store.Unlock(pw)
+		err = try(pw)
 		if err == nil {
 			return nil
 		}

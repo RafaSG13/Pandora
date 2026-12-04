@@ -86,6 +86,9 @@ type app struct {
 	cfg *config.Settings
 	// auditWarned is set once a failure to write the audit log was reported.
 	auditWarned bool
+	// skipSyncWarning stops unlock from looking for sync conflict copies
+	// (merge does that itself).
+	skipSyncWarning bool
 }
 
 // Run executes the command line (without the program name) and returns the

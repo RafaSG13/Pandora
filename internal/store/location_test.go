@@ -75,7 +75,7 @@ func TestCustomVaultPathKeepsSideFilesLocal(t *testing.T) {
 	for _, n := range dirNames(t, local) {
 		have[n] = true
 	}
-	for _, want := range []string{"vault.json.bak", "vault.lock", "audit.log"} {
+	for _, want := range []string{"vault.json.bak", "vault.lock", "audit.log", "vault.written"} {
 		if !have[want] {
 			t.Errorf("local config folder lacks %s: %v", want, have)
 		}

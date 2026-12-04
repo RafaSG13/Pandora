@@ -40,7 +40,7 @@ Pandora is designed to **reduce accidental exposure**, not to defend against a c
 - Control clipboard managers or other tools that record clipboard history.
 - Wipe memory reliably after use. Go does not guarantee it.
 - Stop someone with a copy of `vault.json` (a backup, a synced folder, a stolen disk) who guesses a weak master password offline. Use a long, unique one.
-- Sync or back up for you. [`pandora export`](../guides/backup-and-recovery.md) is manual, and an export made with `--values` is only as safe as its passphrase.
+- Sync or back up for you. [`pandora export`](../guides/backup-and-recovery.md) is manual, and an export made with `--values` is only as safe as its passphrase. Pandora can [merge](../guides/sync.md) a vault that your own sync tool moves between machines, but it never moves the file itself.
 
 ## Why not the OS keyring
 
@@ -59,6 +59,7 @@ Pandora 0.7 and earlier kept the values in the OS keyring. It added little: the 
 
 - `pandora passwd` re-wraps the same data key. Someone who knew the old password and kept an old copy of `vault.json` can still use it: it opens with the old password and gives the current data key. Use `pandora passwd --rotate-key` after a suspected password leak: it generates a new data key and re-encrypts every record (values and history included) and audit line, so an old copy of `vault.json` opens nothing current. It also replaces your share identity (the peers are kept, but they have to add you again), because the old identity in an old copy would open future shares and forge signed ones. It cannot undo what an attacker already decrypted or copied. Both forms replace `vault.json.bak` right away, so it never keeps the old wrapping. A running interface whose key was rotated by another process locks itself and asks for the password again.
 - A change made by another process is detected by polling the size and modification time of `vault.json` once per second. On a file system with one-second timestamps, a same-size change within the same second could go unnoticed; `r` always reloads.
+- A vault in a synced folder or a git repository leaves old copies behind (sync-tool versions, git history). Each opens with the master password it had; `passwd` alone keeps the data key, so use `passwd --rotate-key` after a suspected leak. A conflict copy next to the vault is merged only when it opens with the vault's data key; anyone who can write to the synced folder and knows the master password can put any content there, as with the vault itself. The merge never reads other files: conflict copies are found by name.
 - The write lock is advisory: it protects against other Pandora processes, not against something editing `vault.json` by hand. On a network share, locking may not exclude other machines.
 - Values are text up to 32 KB. There is no binary value type.
 - A clipboard manager that ignores the concealment marker keeps its own copy of what you copied. Clearing the system clipboard does not touch that history.

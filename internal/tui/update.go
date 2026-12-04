@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -122,6 +123,8 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m.updateViewer(msg)
 		case modePicker:
 			return m.updatePicker(msg)
+		case modeMerge:
+			return m.updateConfirmMerge(msg)
 		}
 
 		if m.list.FilterState() == list.Filtering {
@@ -300,6 +303,7 @@ func (m *model) reloadIfChangedElsewhere() tea.Cmd {
 		return nil
 	}
 	m.notify(fmt.Sprintf("✓ Reloaded — changed elsewhere (%s)", count(m.total)), false)
+	m.offerMerge()
 	return nil
 }
 
@@ -358,6 +362,7 @@ func (m *model) lock() {
 	m.list.SetItems(nil)
 	m.total, m.expiring, m.loadErr = 0, 0, ""
 	m.viewTop, m.picker = 0, pickerState{}
+	m.mergeCopies, m.mergeDeclined = nil, ""
 	m.categories, m.category, m.scroll = nil, "", 0
 	m.tags, m.tag = nil, ""
 	m.versions, m.hist = nil, historyState{}
@@ -526,10 +531,14 @@ func (m model) unlocked(msg unlockedMsg) (tea.Model, tea.Cmd) {
 	m.lastActive = m.nowOr()
 	if err := m.reload(""); err != nil {
 		m.notify(fmt.Sprintf("✗ Could not load secrets: %v", err), true)
-	} else if m.cfgWarn != "" {
+		m.cfgWarn = ""
+		return m, nil
+	}
+	if m.cfgWarn != "" {
 		m.notify(m.cfgWarn, true)
 	}
 	m.cfgWarn = ""
+	m.offerMerge()
 	return m, nil
 }
 
@@ -846,6 +855,96 @@ func (m model) updateConfirmDelete(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	}
 	m.notify(fmt.Sprintf("✓ Deleted %q", title), false)
 	return m, nil
+}
+
+// offerMerge switches to modeMerge when a sync tool left conflict copies next
+// to the vault, unless the user already said "not now" to this very set.
+// store.SyncCheck also records a vault another machine wrote as the merge base.
+func (m *model) offerMerge() {
+	copies, err := store.SyncCheck()
+	if err != nil {
+		m.notify("✗ Could not check for sync conflict copies: "+err.Error(), true)
+		return
+	}
+	if len(copies) == 0 || strings.Join(copies, "\x00") == m.mergeDeclined {
+		return
+	}
+	m.mode, m.mergeCopies = modeMerge, copies
+}
+
+// updateConfirmMerge handles the merge offer: y merges the conflict copies
+// into the vault, any other key leaves them until the set changes.
+func (m model) updateConfirmMerge(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	copies := m.mergeCopies
+	m.mode, m.mergeCopies = modeBrowse, nil
+	if msg.String() != "y" {
+		m.mergeDeclined = strings.Join(copies, "\x00")
+		return m, nil
+	}
+
+	m.hideReveal()
+	res, err := store.MergeIntoVault("", copies)
+	if errors.Is(err, store.ErrKeyChanged) {
+		m.lockForKeyChange()
+		return m, nil
+	}
+	if err != nil {
+		m.notify(fmt.Sprintf("✗ Could not merge: %v", err), true)
+		return m, nil
+	}
+	if res.Changed {
+		m.audit("merge", "")
+	}
+	if err := m.reload(""); err != nil {
+		m.notify(fmt.Sprintf("✗ Merged, but could not reload: %v", err), true)
+		return m, nil
+	}
+	if len(res.Leftover) > 0 {
+		names := make([]string, len(res.Leftover))
+		for i, l := range res.Leftover {
+			names[i] = l // "vault.json.bak: <error>"
+			if filepath.IsAbs(l) {
+				names[i] = filepath.Base(l)
+			}
+		}
+		m.notify("✗ Merged, but could not delete "+strings.Join(names, ", "), true)
+		return m, nil
+	}
+	m.notify(mergeToast(len(copies), res), false)
+	return m, nil
+}
+
+// mergeToast summarises a merge in one line, without titles or values.
+func mergeToast(files int, res store.MergeResult) string {
+	what := "copies"
+	if files == 1 {
+		what = "copy"
+	}
+	parts := []string{fmt.Sprintf("✓ Merged %d conflict %s", files, what)}
+	var conflicts, renamed, kept int
+	for _, n := range res.Notes {
+		switch n.Kind {
+		case store.MergeConflict:
+			conflicts++
+		case store.MergeRenamed:
+			renamed++
+		case store.MergeKeptEdited, store.MergeMayHaveReturned:
+			kept++
+		}
+	}
+	if conflicts > 0 {
+		parts = append(parts, fmt.Sprintf("%d changed on both: older values in history", conflicts))
+	}
+	if renamed > 0 {
+		parts = append(parts, fmt.Sprintf("%d renamed with (n)", renamed))
+	}
+	if kept > 0 {
+		parts = append(parts, fmt.Sprintf("%d kept on one side", kept))
+	}
+	if res.OtherPassword {
+		parts = append(parts, "master password now from the other copy")
+	}
+	return strings.Join(parts, "; ")
 }
 
 // updateMouse handles the wheel (scrolls the list, leaving the selection) and

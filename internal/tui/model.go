@@ -51,6 +51,7 @@ const (
 	modeHistory // previous values of one secret
 	modeView    // the whole revealed value of one secret, scrollable
 	modePicker  // choose a category or tag filter
+	modeMerge   // offer to merge the sync conflict copies next to the vault
 )
 
 // Form fields, in tab order.
@@ -167,7 +168,11 @@ type model struct {
 	hist     historyState // the previous-values screen (modeHistory)
 	viewTop  int          // first wrapped line shown in modeView
 	picker   pickerState  // the category/tag picker (modePicker)
-	auditErr error        // first failure to write the audit log during this update
+	// mergeCopies are the conflict copies modeMerge offers to merge;
+	// mergeDeclined is the set (joined by NUL) the user said "not now" to.
+	mergeCopies   []string
+	mergeDeclined string
+	auditErr      error // first failure to write the audit log during this update
 
 	helpScroll int // first help line shown when the overlay does not fit
 }
@@ -248,6 +253,9 @@ func New() tea.Model {
 		}
 		if reloadErr == nil && warning != "" {
 			m.notify(warning, true)
+		}
+		if reloadErr == nil {
+			m.offerMerge()
 		}
 	case store.Exists():
 		m.mode = modeUnlock

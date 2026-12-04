@@ -1,6 +1,8 @@
 package tui
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -112,5 +114,105 @@ func TestDeletingTheLastRowSelectsTheNewLastOne(t *testing.T) {
 	m = press(m, "d", "y")
 	if got := selectedTitle(m); got != "a" {
 		t.Errorf("selected = %q after deleting the last row, want a", got)
+	}
+}
+
+// conflictCopy simulates a sync conflict on the model's vault: another
+// machine's version (a changed to aTheirs) is left as a Syncthing conflict
+// copy, and the vault itself gets this machine's change (b to bOurs).
+func conflictCopy(t *testing.T, aTheirs, bOurs string) string {
+	t.Helper()
+	vault, err := store.VaultPath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	base, err := os.ReadFile(vault)
+	if err != nil {
+		t.Fatal(err)
+	}
+	setStoredValue(t, "a", aTheirs)
+	theirs, err := os.ReadFile(vault)
+	if err != nil {
+		t.Fatal(err)
+	}
+	copyPath := filepath.Join(filepath.Dir(vault), "vault.sync-conflict-20261203-101010-ABCDEFG.json")
+	if err := os.WriteFile(copyPath, theirs, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(vault, base, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	setStoredValue(t, "b", bOurs)
+	return copyPath
+}
+
+func setStoredValue(t *testing.T, title, value string) {
+	t.Helper()
+	metas, err := store.LoadMetadata()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, meta := range metas {
+		if meta.Title == title {
+			if err := store.UpdateSecret(title, meta, &value); err != nil {
+				t.Fatal(err)
+			}
+			return
+		}
+	}
+	t.Fatalf("no secret %q", title)
+}
+
+// A conflict copy that appears next to the vault is offered for merging; y
+// merges both sides and deletes the copy.
+func TestConflictCopyIsOfferedAndMerged(t *testing.T) {
+	m := add(add(newTestModel(t), "a", "X", "1"), "b", "X", "2")
+	copyPath := conflictCopy(t, "1-theirs", "2-ours")
+	m = tickAt(m, time.Now())
+	if m.(model).mode != modeMerge {
+		t.Fatalf("mode = %v, want the merge offer", m.(model).mode)
+	}
+
+	m = press(m, "y")
+	if m.(model).mode != modeBrowse {
+		t.Errorf("mode = %v after merging", m.(model).mode)
+	}
+	if _, err := os.Stat(copyPath); !os.IsNotExist(err) {
+		t.Errorf("conflict copy still there: %v", err)
+	}
+	for title, want := range map[string]string{"a": "1-theirs", "b": "2-ours"} {
+		if got, err := store.GetSecretValue(title); err != nil || got != want {
+			t.Errorf("%s = %q, %v; want %q", title, got, err, want)
+		}
+	}
+	if got := titles(m); len(got) != 2 {
+		t.Errorf("titles = %v", got)
+	}
+	if msg := m.(model).statusMsg; !strings.HasPrefix(msg, "✓ Merged") {
+		t.Errorf("toast = %q", msg)
+	}
+}
+
+// Declining keeps the copy and is not asked again for the same copies.
+func TestDeclinedMergeIsNotOfferedAgain(t *testing.T) {
+	m := add(add(newTestModel(t), "a", "X", "1"), "b", "X", "2")
+	copyPath := conflictCopy(t, "1-theirs", "2-ours")
+	m = press(tickAt(m, time.Now()), "n")
+	if m.(model).mode != modeBrowse {
+		t.Fatalf("mode = %v after declining", m.(model).mode)
+	}
+	if _, err := os.Stat(copyPath); err != nil {
+		t.Errorf("declining removed the copy: %v", err)
+	}
+
+	if err := store.SaveSecret(store.SecretMeta{Title: "from-cli"}, "v"); err != nil {
+		t.Fatal(err)
+	}
+	m = tickAt(m, time.Now())
+	if m.(model).mode != modeBrowse {
+		t.Errorf("mode = %v: the declined merge was offered again", m.(model).mode)
+	}
+	if got := titles(m); len(got) != 3 {
+		t.Errorf("titles = %v, want the outside change loaded", got)
 	}
 }
