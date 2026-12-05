@@ -1,0 +1,123 @@
+exit ok=0 runtime=1 usage=2 expiring=3
+env PANDORA_MASTER_PASSWORD PANDORA_PASSPHRASE
+config keys lock_minutes ascii clipboard_seconds reveal_seconds expiry_warn_days gen_length gen_charset sort compact history_depth audit_log vault_path background keys
+config key actions copy copy_username reveal view new edit delete reload sort tag filters compact history clear_clipboard lock help quit
+import formats pandora dotenv bitwarden-json
+export format pandora-export 1
+
+command list
+ args=none
+  flag -c --category category
+  flag -t --tag text repeat
+  flag --json none
+
+command expiring
+ args=none
+  flag --within text
+  flag --json none
+
+command get
+ args=title
+  flag -n --no-newline none
+  flag --copy none
+  flag --version text
+
+command history
+ args=title
+  flag --json none
+
+command restore
+ args=title
+  flag --version text
+
+command log
+ args=none
+  flag --since text
+  flag --json none
+
+command add
+ args=text
+  flag -c --category category
+  flag -u --username text
+  flag -t --tag text repeat
+  flag --notes text
+  flag --expires text
+
+command rm
+ args=title
+  flag -y --yes none
+
+command run
+ args=command
+  flag -s --secret title repeat
+
+command env
+ args=none
+  flag -s --secret title repeat
+  flag --force none
+
+command export
+ args=none
+  flag --values none
+  flag -o --output file
+  flag --force none
+  flag --to text repeat
+  flag -s --secret title repeat
+
+command import
+ args=file
+  flag --format choice(pandora|dotenv|bitwarden-json)
+  flag --values none
+  flag --overwrite none
+  flag --dry-run none
+  flag -c --category category
+
+command merge
+ args=file variadic
+  flag --base file
+  flag --into file
+
+command id
+ args=none
+
+command peer
+ args=choice(add|list|rm)
+  flag -y --yes none
+  flag --json none
+
+command doctor
+ args=none
+  flag --fix none
+  flag -y --yes none
+
+command passwd
+ args=none
+  flag --rotate-key none
+
+command gen
+ args=none
+  flag --length text
+  flag --charset choice(alnum|symbols|hex)
+  flag --count text
+
+command config
+ args=choice(path|get)
+
+command version
+ aliases --version
+ args=none
+
+command completion
+ args=choice(bash|zsh|fish|powershell)
+
+command help
+ aliases -h,-help,--help
+ args=none
+
+json list: title category username created expires tags
+json expiring: title category expires days status
+json history: version replaced
+json log: time action title
+json peer list: name fingerprint
+json export: format version exported values_included secrets
+json export secret: title category username? created updated? expires? notes? tags? value?
