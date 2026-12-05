@@ -1,0 +1,11 @@
+{
+  "password": "fixture correct horse",
+  "secrets": [
+    {
+      "title": "default-kdf",
+      "category": "Tokens",
+      "created": "2026-01-02",
+      "value": "synthetic-default-kdf"
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "password": "fixture correct horse",
+  "secrets": [
+    {
+      "title": "own-secret",
+      "category": "Tokens",
+      "created": "2026-01-02",
+      "value": "synthetic-own"
+    }
+  ],
+  "peers": [
+    "sender"
+  ]
+}
