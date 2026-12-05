@@ -65,12 +65,12 @@ Usage: pandora expiring [--within 14d] [--json]
 ## `pandora get`
 
 ```text
-Usage: pandora get <title> [-q] [--newline=false] [--copy] [--version -1]
+Usage: pandora get <title> [-n] [--copy] [--version -1]
   -copy
     	copy the value to the clipboard instead of printing it
-  -newline
-    	print a trailing newline (default true)
-  -q	no trailing newline (same as --newline=false)
+  -n	no trailing newline (for $(...) and pipes)
+  -no-newline
+    	no trailing newline (for $(...) and pipes)
   -version int
     	0 is the current value; -1 the previous one, -2 the one before (see 'pandora history')
 ```
@@ -177,7 +177,9 @@ Usage: pandora export [--values] [--to PEER ...] [-s TITLE ...] [-o FILE] [--for
 ## `pandora import`
 
 ```text
-Usage: pandora import FILE [--format FORMAT] [--values] [--overwrite] [--dry-run] [--category C]
+Usage: pandora import FILE [--format FORMAT] [--values] [--overwrite] [--dry-run] [-c|--category C]
+  -c string
+    	shorthand for --category
   -category string
     	with --format dotenv: category for every imported secret
   -dry-run

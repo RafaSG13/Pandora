@@ -75,7 +75,7 @@ func TestGetVersionPrintsAPreviousValue(t *testing.T) {
 		{[]string{"get", "k"}, "v3\n"},
 		{[]string{"get", "k", "--version", "0"}, "v3\n"},
 		{[]string{"get", "k", "--version", "-1"}, "v2\n"},
-		{[]string{"get", "--version", "-2", "k", "-q"}, "v1"},
+		{[]string{"get", "--version", "-2", "k", "-n"}, "v1"},
 	} {
 		code, stdout, stderr := harness{}.run(t, tc.args...)
 		if code != 0 || stdout != tc.want {

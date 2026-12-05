@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -48,6 +49,34 @@ func TestConfigurationPageDocumentsEveryKeyAndAction(t *testing.T) {
 	for _, a := range config.KeyActions {
 		if !strings.Contains(page, "`"+a+"`") {
 			t.Errorf("docs/reference/configuration.md does not mention key action %q", a)
+		}
+	}
+}
+
+func TestStabilityPageCoversEveryCommandAndFlag(t *testing.T) {
+	page := repoFile(t, "docs/STABILITY.md")
+	flagLine := regexp.MustCompile(`(?m)^  -(\S+)`)
+	for _, name := range commandNames(run("help")) {
+		prefix := "| `" + name + "` |"
+		var row string
+		for _, line := range strings.Split(page, "\n") {
+			if strings.HasPrefix(line, prefix) {
+				row = line
+				break
+			}
+		}
+		if row == "" {
+			t.Errorf("docs/STABILITY.md has no row for command %q", name)
+			continue
+		}
+		for _, m := range flagLine.FindAllStringSubmatch(run(name, "-h"), -1) {
+			token := "--" + m[1]
+			if len(m[1]) == 1 {
+				token = "-" + m[1]
+			}
+			if !strings.Contains(row, "`"+token+"`") {
+				t.Errorf("docs/STABILITY.md row for %q does not mention %s", name, token)
+			}
 		}
 	}
 }

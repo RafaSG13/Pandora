@@ -259,6 +259,9 @@ func TestListNeverShowsValuesAndFiltersByCategory(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, want %+v", got, want)
 	}
+	if !strings.Contains(stdout, `"username": ""`) {
+		t.Errorf("json = %q, want an empty username to be present", stdout)
+	}
 
 	if _, stdout, _ = (harness{}).run(t, "list", "--category", "none", "--json"); strings.TrimSpace(stdout) != "[]" {
 		t.Errorf("empty result = %q, want []", stdout)

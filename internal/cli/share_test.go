@@ -100,7 +100,7 @@ func TestShareBetweenTwoMachines(t *testing.T) {
 	if code != 0 || !strings.Contains(e, `Shared by peer "desktop"`) {
 		t.Fatalf("import = %d %q", code, e)
 	}
-	if _, v, _ := (harness{}).run(t, "get", "alpha", "-q"); v != valueA {
+	if _, v, _ := (harness{}).run(t, "get", "alpha", "-n"); v != valueA {
 		t.Errorf("get alpha = %q, want %q", v, valueA)
 	}
 	if got := titlesOf(t); len(got) != 1 || got[0] != "alpha" {

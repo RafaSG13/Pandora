@@ -11,6 +11,12 @@ import (
 	"github.com/RafaSG13/Pandora/internal/store"
 )
 
+// peerEntry is one element of `peer list --json`.
+type peerEntry struct {
+	Name        string `json:"name"`
+	Fingerprint string `json:"fingerprint"`
+}
+
 func (a *app) cmdID(args []string) error {
 	if _, err := a.parse("id", "id", flag.NewFlagSet("id", flag.ContinueOnError), args, 0, 0); err != nil {
 		return err
@@ -89,20 +95,13 @@ func (a *app) cmdPeer(args []string) error {
 			return err
 		}
 		if asJSON {
-			type row struct {
-				Name        string `json:"name"`
-				Fingerprint string `json:"fingerprint"`
-			}
-			rows := make([]row, 0, len(peers))
+			rows := make([]peerEntry, 0, len(peers))
 			for _, p := range peers {
-				rows = append(rows, row{p.Name, store.Fingerprint(p.Key)})
+				rows = append(rows, peerEntry{p.Name, store.Fingerprint(p.Key)})
 			}
-			b, err := json.Marshal(rows)
-			if err != nil {
-				return err
-			}
-			_, err = fmt.Fprintln(a.out, string(b))
-			return err
+			enc := json.NewEncoder(a.out)
+			enc.SetIndent("", "  ")
+			return enc.Encode(rows)
 		}
 		if len(peers) == 0 {
 			fmt.Fprintln(a.err, "No peers. Add one with 'pandora peer add NAME KEY'.")

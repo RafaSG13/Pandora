@@ -33,7 +33,7 @@ The interface locks itself after 5 idle minutes (`lock_minutes`; `0` disables it
 | A `.env` file with real values | `pandora run -s NAME=VAR -- cmd` | The variable exists only for that process and its children. |
 | `PANDORA_MASTER_PASSWORD` in your shell profile | The hidden prompt | Environment variables can be visible to other processes of your user. |
 | `PANDORA_PASSPHRASE` | The prompt, when interactive | Same reason. |
-| `pandora get x` in a shell where history is recorded | `pandora run`, or `$(pandora get -q x)` in a script | Keeps the value out of your terminal scrollback. |
+| `pandora get x` in a shell where history is recorded | `pandora run`, or `$(pandora get -n x)` in a script | Keeps the value out of your terminal scrollback. |
 
 If you must use `pandora env > .env`, delete the file when you are done. `pandora env` refuses to print values to a terminal unless you pass `--force`.
 
