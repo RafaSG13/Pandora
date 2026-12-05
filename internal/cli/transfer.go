@@ -295,7 +295,7 @@ func decrypt(data []byte, pass string) ([]byte, error) {
 }
 
 func (a *app) cmdImport(args []string) error {
-	const usage = "import FILE [--format FORMAT] [--values] [--overwrite] [--dry-run] [--category C]"
+	const usage = "import FILE [--format FORMAT] [--values] [--overwrite] [--dry-run] [-c|--category C]"
 	fs := flag.NewFlagSet("import", flag.ContinueOnError)
 	var withValues, overwrite, dryRun bool
 	var format, category string
@@ -304,6 +304,7 @@ func (a *app) cmdImport(args []string) error {
 	fs.BoolVar(&overwrite, "overwrite", false, "replace secrets that already exist instead of skipping them")
 	fs.BoolVar(&dryRun, "dry-run", false, "list what would be imported, replaced and skipped, and change nothing")
 	fs.StringVar(&category, "category", "", "with --format dotenv: category for every imported secret")
+	fs.StringVar(&category, "c", "", "shorthand for --category")
 	pos, err := a.parse("import", usage, fs, args, 1, 1)
 	if err != nil {
 		return err

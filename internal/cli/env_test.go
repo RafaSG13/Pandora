@@ -112,10 +112,9 @@ func TestGetNewlineControl(t *testing.T) {
 		want string
 	}{
 		{[]string{"get", "tok"}, "abc\n"},
-		{[]string{"get", "tok", "-q"}, "abc"},
-		{[]string{"get", "-q", "tok"}, "abc"},
-		{[]string{"get", "tok", "--newline=false"}, "abc"},
-		{[]string{"get", "tok", "--newline=true"}, "abc\n"},
+		{[]string{"get", "tok", "-n"}, "abc"},
+		{[]string{"get", "-n", "tok"}, "abc"},
+		{[]string{"get", "tok", "--no-newline"}, "abc"},
 	} {
 		code, stdout, stderr := harness{}.run(t, tc.args...)
 		if code != 0 || stdout != tc.want {

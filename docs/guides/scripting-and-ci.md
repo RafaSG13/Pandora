@@ -29,10 +29,10 @@ Each secret becomes an environment variable for that process and its children on
 ## Read a value
 
 ```sh
-TOKEN="$(pandora get -q github-token)"
+TOKEN="$(pandora get -n github-token)"
 ```
 
-`-q` omits the trailing newline. Without it `get` prints the value followed by a newline, so `add` then `get` reproduces the file you piped in.
+`-n` (or `--no-newline`) omits the trailing newline. Without it `get` prints the value followed by a newline, so `add` then `get` reproduces the file you piped in.
 
 ## Store a secret from a pipeline
 

@@ -158,17 +158,21 @@ func TestEnvOutputRoundTripsThroughDotenvImport(t *testing.T) {
 }
 
 func TestImportDotenvFileCategoryAndPlainTextReminder(t *testing.T) {
-	isolate(t)
-	file := tempFile(t, "A=1\nB=2\n")
-	code, stdout, stderr := harness{}.run(t, "import", file, "--format", "dotenv", "--category", "ci")
-	if code != 0 || !strings.Contains(stdout, "Imported 2") || !strings.Contains(stderr, "plain text") {
-		t.Fatalf("exit %d, stdout %q, stderr %q", code, stdout, stderr)
-	}
-	items, _ := store.LoadMetadata()
-	for _, m := range items {
-		if m.Category != "ci" || m.Created == "" {
-			t.Errorf("%+v: want category ci and a creation date", m)
-		}
+	for _, flagName := range []string{"--category", "-c"} {
+		t.Run(flagName, func(t *testing.T) {
+			isolate(t)
+			file := tempFile(t, "A=1\nB=2\n")
+			code, stdout, stderr := harness{}.run(t, "import", file, "--format", "dotenv", flagName, "ci")
+			if code != 0 || !strings.Contains(stdout, "Imported 2") || !strings.Contains(stderr, "plain text") {
+				t.Fatalf("exit %d, stdout %q, stderr %q", code, stdout, stderr)
+			}
+			items, _ := store.LoadMetadata()
+			for _, m := range items {
+				if m.Category != "ci" || m.Created == "" {
+					t.Errorf("%+v: want category ci and a creation date", m)
+				}
+			}
+		})
 	}
 }
 

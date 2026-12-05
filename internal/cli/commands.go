@@ -18,7 +18,7 @@ import (
 type listEntry struct {
 	Title    string   `json:"title"`
 	Category string   `json:"category"`
-	Username string   `json:"username,omitempty"`
+	Username string   `json:"username"`
 	Created  string   `json:"created"`
 	Expires  string   `json:"expires"`
 	Tags     []string `json:"tags"`
@@ -93,10 +93,11 @@ func hasAllTags(have, want []string) bool {
 }
 
 func (a *app) cmdGet(args []string) error {
-	const usage = "get <title> [-q] [--newline=false] [--copy] [--version -1]"
+	const usage = "get <title> [-n] [--copy] [--version -1]"
 	fs := flag.NewFlagSet("get", flag.ContinueOnError)
-	quiet := fs.Bool("q", false, "no trailing newline (same as --newline=false)")
-	newline := fs.Bool("newline", true, "print a trailing newline")
+	var noNewline bool
+	fs.BoolVar(&noNewline, "n", false, "no trailing newline (for $(...) and pipes)")
+	fs.BoolVar(&noNewline, "no-newline", false, "no trailing newline (for $(...) and pipes)")
 	cp := fs.Bool("copy", false, "copy the value to the clipboard instead of printing it")
 	version := fs.Int("version", 0, "0 is the current value; -1 the previous one, -2 the one before (see 'pandora history')")
 	pos, err := a.parse("get", usage, fs, args, 1, 1)
@@ -143,7 +144,7 @@ func (a *app) cmdGet(args []string) error {
 		// A value can carry escape sequences from an import or a peer.
 		value = termsafe.Sanitize(value)
 	}
-	if *quiet || !*newline {
+	if noNewline {
 		_, err = io.WriteString(a.out, value)
 	} else {
 		_, err = fmt.Fprintln(a.out, value)

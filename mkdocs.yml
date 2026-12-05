@@ -79,6 +79,7 @@ nav:
       - Command flags: reference/cli-flags.md
       - Configuration: reference/configuration.md
       - Keybindings: reference/keybindings.md
+      - Stability promise: STABILITY.md
   - Project:
       - Architecture: ARCHITECTURE.md
       - QA checklist: QA.md

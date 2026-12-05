@@ -5,10 +5,15 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 ## [Unreleased]
 
 ### Added
+- `docs/STABILITY.md`: the stability promise for 1.0, listing what is frozen (commands, flags, exit codes, stdout formats, JSON output, the vault, export and share formats) and what may change in minor releases. Tests keep the page and the command and flag surface from drifting.
+- `import -c` as the short form of `--category`.
 - `vault_path` setting (env `PANDORA_VAULT`): keep `vault.json` anywhere, for example in a synced folder. `~/` is expanded; a relative path is reported and ignored. `pandora doctor` prints the vault file in use, and `pandora config get vault_path` shows it.
 - **Folder sync with merge.** Keep the vault in a folder that Syncthing, iCloud Drive, Dropbox, Nextcloud or git moves between machines: when two machines changed it at once, Pandora finds the sync tool's conflict copy, warns on every command and offers the merge in the interface. `pandora merge` merges it (or any vault files you name) by secret: changes on both sides are kept, a secret changed on both keeps the newer change and the other value goes into its history, a secret deleted on one side but changed on the other is kept, and two new secrets with one title are both kept (`Title (2)`). Files with a different data key, or a master password changed on both sides, are refused and nothing is written. `pandora merge --base %O --into %A %B` works as a git merge driver. See the new *Syncing between machines* guide.
 
 ### Changed
+- `get -n` / `--no-newline` replaces `-q` and `--newline`; the old spellings are gone. Update scripts that use `pandora get -q`.
+- `list --json` always includes `username` (`""` when the secret has none).
+- `peer list --json` is indented like every other `--json` output.
 - The backup (`vault.json.bak`), `vault.lock` and the audit log always stay in the local config folder, wherever the vault is.
 - Each secret records when it last changed (`modified`, inside the encrypted record), so a merge knows the newer side. Pandora 0.8 reads such vaults and drops the field when it saves that secret.
 - Two local files support folder sync: `vault.synced.json` (the merge base) and `vault.written` (hashes of the vault files this machine wrote), both in the local config folder.
