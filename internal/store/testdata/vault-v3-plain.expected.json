@@ -1,0 +1,50 @@
+{
+  "password": "fixture correct horse",
+  "secrets": [
+    {
+      "title": "github-token",
+      "category": "Tokens",
+      "username": "octo",
+      "created": "2026-01-02",
+      "expires": "2031-03-04",
+      "notes": "synthetic note",
+      "tags": [
+        "ci",
+        "prod"
+      ],
+      "value": "ghp_synthetic_0003",
+      "history": [
+        "ghp_synthetic_0002",
+        "ghp_synthetic_0001"
+      ]
+    },
+    {
+      "title": "ssh-key",
+      "category": "Keys",
+      "created": "2026-01-03",
+      "value": "-----BEGIN FAKE KEY-----\nline one\n\nline three\n-----END FAKE KEY-----\n"
+    },
+    {
+      "title": "big-value",
+      "category": "Blobs",
+      "created": "2026-01-04",
+      "value": "",
+      "value_repeat": {
+        "unit": "0123456789abcdef",
+        "times": 2048
+      }
+    },
+    {
+      "title": "ünïcode-ñandú-🔑",
+      "category": "",
+      "created": "2026-01-05",
+      "value": "pässwörd-日本語"
+    },
+    {
+      "title": "empty-value",
+      "category": "Misc",
+      "created": "2026-01-06",
+      "value": ""
+    }
+  ]
+}

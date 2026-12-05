@@ -1,0 +1,15 @@
+{
+  "version": 3,
+  "kdf": {
+    "alg": "argon2id",
+    "salt": "ld8tmvGcAq25cnzwlJFvYQ==",
+    "time": 3,
+    "memory_kib": 65536,
+    "threads": 4
+  },
+  "wrapped_key": "SSWXgF7ZDTa5cfN62HYTsk7ZWR2BC6nwh9U7s40XhgT4N/vt8Nar5sW+kDCVlUxQWL8n3Xr+82coMURFq7RjJIAmLgBTPzYy",
+  "records": {
+    "2ba6b71f5f5922fb8dff1556535c3222": "jLiIV9j+eeN2lmx4pSowoQXKBVBVqBfPrrylh6LTnrPxSNLobXVYaFzO2/r+/QDvfafAU9cxF/QKX1+msCAINzD97ok2Or3JQeZ45QRQEe+OAmGO60ir+bFps+StAtaA9VQS9kavyOqrfzJRkPf7n2n+PzLs9ENU0RG86jZoUtbknRU82RATnQI4YSlpZ+v2RvpHvlNx2tXJmyzg7L8mvDezu0Zeko485Ee+BIOnUAK6q2OTETiZh+mB5kmUqG+f0Z06qQCVJpL2+E50zKqbGTYxRCYfJVyZ0/yGauz511WBgAE000Nhj4+DvvvcdCOE6xv9CFjfwQnPKdeZMrYDgQ4uQz6t11cEKpaS0Zf9ugyWmSuQxNGld8zJFTScDcyE7q3yxt8FvqU="
+  },
+  "manifest": "6bVrmjNDBiAHSiMNvntYsisZJeg/tWFElhaC0OU40oLKWJKYcLuNdZx2sB7/uFd0Iiy6ivSnjPf+QmeDawKC2YqnkwvkEWLg4OrXop/UnbmrSZh6IM1kwFM+8wgoHGDvsENehP2qDiL9ZRgdDCc4WXLrPCsfrMhGQbV/fuOjED5ACg94uQ55J4Rbole4R1E="
+}
