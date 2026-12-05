@@ -63,7 +63,7 @@ func readSidecar(t *testing.T, name string) fixtureSidecar {
 }
 
 // useFixture copies a fixture vault to a temp dir and points the store at it.
-func useFixture(t *testing.T, name string) string {
+func useFixture(t testing.TB, name string) string {
 	t.Helper()
 	raw, err := os.ReadFile(filepath.Join("testdata", name))
 	if err != nil {
