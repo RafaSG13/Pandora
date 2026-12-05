@@ -18,4 +18,4 @@ Out of scope: threats Pandora does not claim to handle (see *Security model* in 
 
 ## Supported versions
 
-Pandora is pre-1.0 (`v0.x`): only the latest tagged release and the `main` branch receive fixes, and the command line or data format may change between minor versions (noted in the [changelog](CHANGELOG.md)).
+Pandora is at 1.x: only the latest tagged release and the `main` branch receive fixes. The command line, JSON output and data formats listed in the [stability promise](docs/STABILITY.md) change only by addition in minor releases (noted in the [changelog](CHANGELOG.md)).

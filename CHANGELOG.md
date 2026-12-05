@@ -4,6 +4,10 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-05
+
+First stable release. From here on the public surface listed in [docs/STABILITY.md](docs/STABILITY.md) changes only by addition in minor releases. Everything since 0.8.0 is below.
+
 ### Added
 - `docs/STABILITY.md`: the stability promise for 1.0, listing what is frozen (commands, flags, exit codes, stdout formats, JSON output, the vault, export and share formats) and what may change in minor releases. Tests keep the page and the command and flag surface from drifting.
 - `import -c` as the short form of `--category`.
