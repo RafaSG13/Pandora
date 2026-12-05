@@ -99,8 +99,8 @@ Every command and flag, the configuration file and the keybindings.
 </div>
 </div>
 
-!!! warning "Pandora is pre-1.0"
-    The command line, the JSON formats and the vault format may still change between minor versions; they are frozen before 1.0, see the [stability promise](STABILITY.md).
+!!! note "Stable from 1.0"
+    The command line, the JSON output and the vault, export and share formats change only by addition in minor releases: see the [stability promise](STABILITY.md).
 
 To report a vulnerability, follow the [security policy](https://github.com/RafaSG13/Pandora/blob/main/SECURITY.md).
 
