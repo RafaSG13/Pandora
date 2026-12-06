@@ -30,7 +30,7 @@
 | `RestoreSecrets(...)` | Batch import: every new or replaced secret, then one vault write; nothing is written if any entry fails. |
 | `ParseDate`, `SecretMeta.DaysUntilExpiry` | `YYYY-MM-DD` handling shared by the form, list badges and CLI. |
 
-Every write loads and decrypts the vault (`loadRecords`), changes the records, and saves (`saveRecords`): only records whose content changed are sealed again, a new manifest is sealed, and `replaceFile` writes a temp file in the vault's directory, fsyncs it, copies the previous contents to `vault.json.bak` and renames, so a crash cannot leave a half-written file. A corrupt or tampered file fails the load, so it is never overwritten.
+Every write loads and decrypts the vault (`loadForUpdate`, which keeps the parsed file), changes the records, and saves (`saveRecordsTo`): only records whose content changed are sealed again, a new manifest is sealed, and `replaceFile` writes a temp file in the vault's directory, fsyncs it, hard-links the previous file as `vault.json.bak` (a copy when linking is not possible) and renames, so a crash cannot leave a half-written file. A corrupt or tampered file fails the load, so it is never overwritten.
 
 **Location.** `VaultPath()` is `vault.json` in `UserConfigDir()/pandora`, or the file set with `SetVaultPath` (the `vault_path` setting / `PANDORA_VAULT`, applied by TUI `New` and by the CLI before it touches the vault). Symlinks are resolved first, a dangling one included, so a save replaces the link's target and never the link. The side files (`vault.json.bak`, `vault.json.corrupt`, `vault.lock`, `audit.log`, the legacy `metadata.json` probe) always live in `UserConfigDir()/pandora` (`localFile`), so a synced folder only ever receives `vault.json`.
 

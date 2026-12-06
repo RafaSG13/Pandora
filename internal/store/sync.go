@@ -57,7 +57,7 @@ func noteOwnWrite(data []byte) error {
 			}
 		}
 	}
-	return replaceFile(p, []byte(strings.Join(lines, "\n")+"\n"), "")
+	return replaceFileLazy(p, []byte(strings.Join(lines, "\n")+"\n"))
 }
 
 // isConflictName reports whether name is a conflict copy, in the naming of a

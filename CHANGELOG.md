@@ -4,6 +4,10 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+### Changed
+- Saving a secret is about twice as fast on small vaults and no longer reads the vault file twice: the backup `vault.json.bak` is a hard link to the previous file instead of a second copy, and `vault.written` is written without an fsync (losing its last line only makes Pandora treat one of its own writes as synced in).
+- `list` with thousands of secrets no longer takes quadratic time (5000 secrets: 49 ms to 20 ms).
+
 ## [1.0.0] - 2026-12-05
 
 First stable release. From here on the public surface listed in [docs/STABILITY.md](docs/STABILITY.md) changes only by addition in minor releases. Everything since 0.8.0 is below.

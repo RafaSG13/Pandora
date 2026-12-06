@@ -18,7 +18,7 @@ internal/store  (no UI deps)
 
 - **Layering is strict.** `tui` and `cli` talk to `store` only, by **title**. `store` maps title → record ID internally; `SecretMeta` has no ID, so export/import JSON and callers never see IDs.
 - **Session key.** `store.Create/Unlock` hold the data key in a package-level session; every store function returns `ErrLocked` without it. `store.Lock()` zeroes it. Tests and the TUI idle lock both rely on this global.
-- **Write path** (`store/secrets.go`, `vault.go`): `loadRecords` (decrypt every record, verify the manifest; any mismatch is `ErrVaultCorrupt`) → modify → `saveRecords` (re-seals only changed records, AAD `"pandora-v3-record\x00"+id`, padded to 256 bytes, then the manifest of SHA-256 hashes) → `replaceFile` with the `.bak`. Unchanged records keep their exact bytes (one record per line). Record IDs never change. Values (and history) live in the record; text up to `MaxValueBytes` (32 KB, `ErrValueTooLarge`).
+- **Write path** (`store/secrets.go`, `vault.go`): `loadRecords` (read-only) or `loadForUpdate` (writers; keeps the parsed file) decrypts every record and verifies the manifest, any mismatch is `ErrVaultCorrupt` → modify → `saveRecordsTo` (re-seals only changed records, AAD `"pandora-v3-record\x00"+id`, padded to 256 bytes, then the manifest of SHA-256 hashes) → `replaceFile` with the `.bak`. Unchanged records keep their exact bytes (one record per line). Record IDs never change. Values (and history) live in the record; text up to `MaxValueBytes` (32 KB, `ErrValueTooLarge`).
 - **Vault location.** `store.VaultPath()` is `vault.json` in `UserConfigDir()/pandora` or the `vault_path` setting (`PANDORA_VAULT`), pushed in with `store.SetVaultPath` by TUI `New` and CLI `app.useVault` before any vault access; symlinks are resolved so saves keep the link. Side files (`.bak`, `.corrupt`, `vault.lock`, `audit.log`) always come from `localFile` in the local config dir, never from the vault's dir. Tests reset it with `SetVaultPath("")` (the isolation helpers do).
 - **Unknown title** from `GetSecretValue` returns `store.ErrNotFound`.
 - **Old data is refused** (`store.CheckOldData`): a `vault.json` with `version` < 3 or a pre-0.2 `metadata.json` stops the CLI (exit 1) and the TUI before anything is written, with export/import instructions. There is no migration.
@@ -45,6 +45,7 @@ make build          # bin/pandora with version ldflags
 make vet && make test
 gofmt -l .          # must print nothing
 go test -race ./...
+go test ./internal/store -run '^$' -bench Vault -benchtime 10x   # list/get/add cost at 100, 1000, 5000 secrets
 GOOS=windows go build ./... && GOOS=linux go build ./... && CGO_ENABLED=0 go build ./cmd/pandora
 go test ./internal/tui -run '^TestIdleLockHidesEverythingAndNeedsThePassword$' -count=1 -v
 ```

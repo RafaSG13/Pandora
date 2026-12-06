@@ -224,3 +224,12 @@ func TestVaultFileMode(t *testing.T) {
 		t.Errorf("mode = %v, want 0600", st.Mode().Perm())
 	}
 }
+
+// saveRecords seals recs into the vault file on disk, whatever it holds now.
+func saveRecords(recs []record) error {
+	vf, err := readVault()
+	if err != nil {
+		return err
+	}
+	return saveRecordsTo(vf, recs)
+}
