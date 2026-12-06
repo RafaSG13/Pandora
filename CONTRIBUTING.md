@@ -49,9 +49,8 @@ Short imperative subject (`Add delete confirmation`), with a body explaining *wh
 
 Maintainers only. Releases are built by `.github/workflows/release.yml` (GoReleaser) when a `v*` tag is pushed.
 
-1. Run the [QA checklist](docs/QA.md) on macOS and record the result in the release PR.
-2. In [CHANGELOG.md](CHANGELOG.md), rename `## [Unreleased]` to `## [X.Y.Z] - YYYY-MM-DD` and add a fresh empty `## [Unreleased]` above it. The release job fails if the section for the tag is missing (`scripts/release-notes.sh X.Y.Z` prints what will be published).
-3. Merge to `main`, then `git tag vX.Y.Z && git push origin vX.Y.Z`.
-4. The workflow publishes the archives, `checksums.txt` and the changelog section as release notes. Check that the artefacts run (`pandora --version` must print `X.Y.Z`, not `dev`).
+1. In [CHANGELOG.md](CHANGELOG.md), rename `## [Unreleased]` to `## [X.Y.Z] - YYYY-MM-DD` and add a fresh empty `## [Unreleased]` above it. The release job fails if the section for the tag is missing (`scripts/release-notes.sh X.Y.Z` prints what will be published).
+2. Merge to `main`, then `git tag vX.Y.Z && git push origin vX.Y.Z`.
+3. The workflow publishes the archives, `checksums.txt` and the changelog section as release notes. Check that the artefacts run (`pandora --version` must print `X.Y.Z`, not `dev`).
 
 To rehearse locally: `goreleaser release --snapshot --clean` (output in `dist/`). Pull requests run the same dry run in CI.
