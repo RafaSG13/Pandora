@@ -116,7 +116,7 @@ func RestoreVersion(title string, back int) error {
 		return err
 	}
 	defer release()
-	recs, err := loadRecords()
+	recs, vf, err := loadForUpdate()
 	if err != nil {
 		return err
 	}
@@ -133,5 +133,5 @@ func RestoreVersion(title string, back int) error {
 	history = append(history, r.History[back:]...)
 	r.Value, r.History, r.Updated = chosen.Value, history, today
 	r.Modified = time.Now().UnixNano()
-	return saveRecords(recs)
+	return saveRecordsTo(vf, recs)
 }

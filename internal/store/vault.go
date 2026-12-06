@@ -707,17 +707,32 @@ func openRecords(vf vaultFile, key []byte) ([]record, error) {
 	return recs, err
 }
 
-// saveRecords seals recs into the existing vault file (see setRecords).
-func saveRecords(recs []record) error {
+// loadForUpdate is loadRecords for a load-modify-save cycle: it also returns
+// the vault file it decrypted, so saveRecordsTo does not read and parse the
+// file a second time. The caller holds the vault lock. A missing vault is an
+// error here: there is nothing to update.
+func loadForUpdate() ([]record, vaultFile, error) {
+	key, err := currentKey()
+	if err != nil {
+		return nil, vaultFile{}, err
+	}
+	defer zero(key)
+	vf, err := readVault()
+	if err != nil {
+		return nil, vaultFile{}, err
+	}
+	recs, err := openRecords(vf, key)
+	return recs, vf, err
+}
+
+// saveRecordsTo seals recs into vf, the file loadForUpdate returned, and
+// writes it (see setRecords).
+func saveRecordsTo(vf vaultFile, recs []record) error {
 	key, err := currentKey()
 	if err != nil {
 		return err
 	}
 	defer zero(key)
-	vf, err := readVault()
-	if err != nil {
-		return err
-	}
 	if err := vf.setRecords(key, recs); err != nil {
 		return err
 	}
@@ -774,6 +789,17 @@ func invisibleFormat(r rune) bool {
 // atomic rename requires; path must already be symlink-resolved, or the link
 // itself is replaced.
 func replaceFile(path string, data []byte, backup string) error {
+	return writeAtomic(path, data, backup, true)
+}
+
+// replaceFileLazy is replaceFile for small local bookkeeping files that can be
+// rebuilt or lose their latest update without harm: no fsync, so a crash may
+// leave the old content or, on some file systems, an empty file.
+func replaceFileLazy(path string, data []byte) error {
+	return writeAtomic(path, data, "", false)
+}
+
+func writeAtomic(path string, data []byte, backup string, durable bool) error {
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
@@ -787,25 +813,58 @@ func replaceFile(path string, data []byte, backup string) error {
 		tmp.Close()
 		return err
 	}
-	if err := tmp.Sync(); err != nil {
-		tmp.Close()
-		return err
+	if durable {
+		if err := tmp.Sync(); err != nil {
+			tmp.Close()
+			return err
+		}
 	}
 	if err := tmp.Close(); err != nil {
 		return err
 	}
 	if backup != "" {
-		if old, err := os.ReadFile(path); err == nil {
-			if err := replaceFile(backup, old, ""); err != nil {
-				return err
-			}
+		if err := keepBackup(path, backup); err != nil {
+			return err
 		}
 	}
 	if err := os.Rename(tmp.Name(), path); err != nil { // CreateTemp files are 0600
 		return err
 	}
-	syncDir(dir)
+	if durable {
+		syncDir(dir)
+		if backup != "" && filepath.Dir(backup) != dir {
+			syncDir(filepath.Dir(backup))
+		}
+	}
 	return nil
+}
+
+// keepBackup makes backup hold the current contents of path (nothing when path
+// does not exist). Saves replace path by rename, never in place, so a hard link
+// keeps the old contents without copying or syncing them again; when linking
+// is not possible (another volume, a file system without links) it copies.
+func keepBackup(path, backup string) error {
+	dir := filepath.Dir(backup)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(dir, filepath.Base(backup)+"-*.tmp")
+	if err != nil {
+		return err
+	}
+	name := tmp.Name()
+	tmp.Close()
+	defer os.Remove(name)
+	if err := os.Remove(name); err == nil {
+		if err := os.Link(path, name); err == nil {
+			return os.Rename(name, backup)
+		}
+	}
+	old, err := os.ReadFile(path)
+	if err != nil { // no previous contents to keep
+		return nil
+	}
+	return replaceFile(backup, old, "")
 }
 
 // syncDir flushes a directory entry change to disk. Best effort: Windows

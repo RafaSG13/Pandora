@@ -60,7 +60,7 @@ func SaveSecret(meta SecretMeta, value string) error {
 		return err
 	}
 	defer release()
-	recs, err := loadRecords()
+	recs, vf, err := loadForUpdate()
 	if err != nil {
 		return err
 	}
@@ -72,7 +72,7 @@ func SaveSecret(meta SecretMeta, value string) error {
 		return err
 	}
 	now := time.Now().UnixNano()
-	return saveRecords(append(recs, record{ID: id, Value: value, Added: now, Modified: now, SecretMeta: meta}))
+	return saveRecordsTo(vf, append(recs, record{ID: id, Value: value, Added: now, Modified: now, SecretMeta: meta}))
 }
 
 // GetSecretValue returns the value of the secret titled title, or ErrNotFound.
@@ -110,7 +110,7 @@ func UpdateSecret(oldTitle string, meta SecretMeta, newValue *string) error {
 		return err
 	}
 	defer release()
-	recs, err := loadRecords()
+	recs, vf, err := loadForUpdate()
 	if err != nil {
 		return err
 	}
@@ -129,7 +129,7 @@ func UpdateSecret(oldTitle string, meta SecretMeta, newValue *string) error {
 	meta.Updated = today
 	recs[idx].SecretMeta = meta
 	recs[idx].Modified = time.Now().UnixNano()
-	return saveRecords(recs)
+	return saveRecordsTo(vf, recs)
 }
 
 // DeleteSecret removes the secret titled title, with its previous values.
@@ -139,7 +139,7 @@ func DeleteSecret(title string) error {
 		return err
 	}
 	defer release()
-	recs, err := loadRecords()
+	recs, vf, err := loadForUpdate()
 	if err != nil {
 		return err
 	}
@@ -147,7 +147,7 @@ func DeleteSecret(title string) error {
 	if idx < 0 {
 		return ErrNotFound
 	}
-	return saveRecords(slices.Delete(recs, idx, idx+1))
+	return saveRecordsTo(vf, slices.Delete(recs, idx, idx+1))
 }
 
 // LoadMetadata reads all secret metadata, ordered by creation date and then
@@ -159,21 +159,14 @@ func LoadMetadata() ([]SecretMeta, error) {
 		return nil, err
 	}
 	items := make([]SecretMeta, 0, len(recs))
+	at := make(map[string]int, len(recs))
 	for _, r := range recs {
-		if i := indexOf(items, r.Title); i >= 0 {
+		if i, dup := at[r.Title]; dup {
 			items[i] = r.SecretMeta
 		} else {
+			at[r.Title] = len(items)
 			items = append(items, r.SecretMeta)
 		}
 	}
 	return items, nil
-}
-
-func indexOf(items []SecretMeta, title string) int {
-	for i, m := range items {
-		if m.Title == title {
-			return i
-		}
-	}
-	return -1
 }

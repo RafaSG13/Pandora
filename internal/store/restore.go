@@ -34,7 +34,7 @@ func RestoreSecrets(entries []Restore) error {
 		return err
 	}
 	defer release()
-	recs, err := loadRecords()
+	recs, vf, err := loadForUpdate()
 	if err != nil {
 		return err
 	}
@@ -61,5 +61,5 @@ func RestoreSecrets(entries []Restore) error {
 		recs[i].SecretMeta = e.Meta
 		recs[i].Modified = now.UnixNano()
 	}
-	return saveRecords(recs)
+	return saveRecordsTo(vf, recs)
 }
