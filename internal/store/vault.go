@@ -672,8 +672,13 @@ func ChangePassword(oldPw, newPw string) error {
 	if err != nil {
 		return err
 	}
+	var problems []string
 	if backupErr != nil {
-		return &PasswordCleanupError{Problems: []string{"vault.json.bak still holds the old password: " + backupErr.Error()}}
+		problems = append(problems, "vault.json.bak still holds the old password: "+backupErr.Error())
+	}
+	problems = append(problems, refreshBackupsLocked()...)
+	if len(problems) > 0 {
+		return &PasswordCleanupError{Problems: problems}
 	}
 	return nil
 }

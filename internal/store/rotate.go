@@ -118,6 +118,7 @@ func RotateKey(oldPw, newPw string) (newShareKey string, err error) {
 	if err := staged.commit(); err != nil {
 		problems = append(problems, "audit log: "+err.Error())
 	}
+	problems = append(problems, refreshBackupsLocked()...)
 	if len(problems) > 0 {
 		return newShareKey, &PasswordCleanupError{Problems: problems}
 	}

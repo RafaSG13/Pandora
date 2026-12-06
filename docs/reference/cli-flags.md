@@ -25,7 +25,8 @@ Commands:
   merge       Merge sync conflict copies or other vault files into the vault
   id          Print this vault's share key (give it to the machines that send you secrets)
   peer        Manage the vaults trusted to share secrets with this one (add, list, rm)
-  doctor      Check vault.json and its backup
+  backup      Copy the encrypted vault to a timestamped backup
+  doctor      Check vault.json and its backups
   passwd      Change the master password (--rotate-key also replaces the data key)
   gen         Generate random secrets (printed to stdout, not stored)
   config      Show the config file path or the effective settings
@@ -219,12 +220,24 @@ Usage: pandora peer add NAME KEY|KEYFILE [-y] | peer list [--json] | peer rm NAM
     	with add or rm, do not ask
 ```
 
+## `pandora backup`
+
+```text
+Usage: pandora backup [-o DIR]
+  -o DIR
+    	write to this DIR instead of the backups folder (no rotation there)
+  -output string
+    	same as -o
+```
+
 ## `pandora doctor`
 
 ```text
-Usage: pandora doctor [--fix] [-y]
+Usage: pandora doctor [--fix [--from BACKUP]] [-y]
   -fix
     	repair: restore a damaged vault.json from vault.json.bak
+  -from string
+    	with --fix, restore this backup from the list instead of vault.json.bak
   -y	with --fix, repair without asking
   -yes
     	with --fix, repair without asking

@@ -192,9 +192,17 @@ func commands() []command {
 			run:  (*app).cmdPeer,
 		},
 		{
-			name: "doctor", summary: "Check vault.json and its backup",
+			name: "backup", summary: "Copy the encrypted vault to a timestamped backup",
+			flags: []flagSpec{
+				{names: []string{"o", "output"}, help: "write to DIR instead of the backups folder (no rotation there)", arg: argSpec{kind: argFile}},
+			},
+			run: (*app).cmdBackup,
+		},
+		{
+			name: "doctor", summary: "Check vault.json and its backups",
 			flags: []flagSpec{
 				{names: []string{"fix"}, help: "repair: restore a damaged vault.json from its backup"},
+				{names: []string{"from"}, help: "with --fix, restore this backup from the list instead of vault.json.bak", arg: argSpec{kind: argText}},
 				yes("with --fix, repair without asking"),
 			},
 			run: (*app).cmdDoctor,

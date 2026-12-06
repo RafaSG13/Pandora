@@ -32,6 +32,8 @@ const (
 	DefaultSort             = "created"
 	DefaultHistoryDepth     = 3
 	DefaultBackground       = "auto"
+	DefaultBackupsKeep      = 10
+	DefaultBackupsAuto      = true
 )
 
 // Upper bounds of the numeric settings.
@@ -43,6 +45,8 @@ const (
 	MaxExpiryWarnDays = 3650
 	// MaxHistoryDepth is the largest history_depth.
 	MaxHistoryDepth = 20
+	// MaxBackupsKeep is the largest backups_keep.
+	MaxBackupsKeep = 100
 )
 
 // maxFileBytes caps what is read from the file.
@@ -52,6 +56,7 @@ const maxFileBytes = 64 << 10
 var Keys = []string{
 	"lock_minutes", "ascii", "clipboard_seconds", "reveal_seconds",
 	"expiry_warn_days", "gen_length", "gen_charset", "sort", "compact", "history_depth", "audit_log",
+	"backups_keep", "backups_auto",
 	"vault_path", "background", "keys",
 }
 
@@ -82,6 +87,8 @@ type Settings struct {
 	Compact        bool
 	HistoryDepth   int    // previous values kept per secret; 0 disables history
 	AuditLog       bool   // record actions in the encrypted audit log; off by default
+	BackupsKeep    int    // timestamped vault backups kept
+	BackupsAuto    bool   // back up before an import that replaces secrets, a merge
 	Background     string // auto, light or dark; auto asks the terminal
 	VaultPath      string // absolute vault file; "" = vault.json in the config directory
 	// KeyBindings maps each action in KeyActions to its browse-mode keys
@@ -99,6 +106,8 @@ func defaults() Settings {
 		GenCharset:     DefaultGenCharset,
 		Sort:           DefaultSort,
 		HistoryDepth:   DefaultHistoryDepth,
+		BackupsKeep:    DefaultBackupsKeep,
+		BackupsAuto:    DefaultBackupsAuto,
 		Background:     DefaultBackground,
 		KeyBindings:    DefaultKeyBindings(),
 	}
@@ -278,6 +287,18 @@ func set(s *Settings, key string, raw json.RawMessage) error {
 			return err
 		}
 		s.AuditLog = b
+	case "backups_keep":
+		n, err := intIn(raw, 1, MaxBackupsKeep)
+		if err != nil {
+			return err
+		}
+		s.BackupsKeep = n
+	case "backups_auto":
+		var b bool
+		if err := decode(raw, &b, "a boolean"); err != nil {
+			return err
+		}
+		s.BackupsAuto = b
 	case "background":
 		var v string
 		if err := decode(raw, &v, "a string"); err != nil {
@@ -480,6 +501,10 @@ func (s Settings) Get(key string) (string, bool) {
 		return strconv.Itoa(s.HistoryDepth), true
 	case "audit_log":
 		return strconv.FormatBool(s.AuditLog), true
+	case "backups_keep":
+		return strconv.Itoa(s.BackupsKeep), true
+	case "backups_auto":
+		return strconv.FormatBool(s.BackupsAuto), true
 	case "vault_path":
 		if s.VaultPath != "" {
 			return s.VaultPath, true

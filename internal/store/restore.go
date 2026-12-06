@@ -38,6 +38,14 @@ func RestoreSecrets(entries []Restore) error {
 	if err != nil {
 		return err
 	}
+	for _, e := range entries {
+		if recordIndex(recs, e.Meta.Title) >= 0 {
+			if err := autoBackupLocked(); err != nil {
+				return err
+			}
+			break
+		}
+	}
 	now := time.Now()
 	today := now.Format(DateLayout)
 	for k, e := range entries {

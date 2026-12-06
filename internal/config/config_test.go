@@ -114,6 +114,7 @@ func TestEachKeyAcceptsBoundsAndRejectsOutside(t *testing.T) {
 		{"expiry_warn_days", 0, 3650, 14},
 		{"gen_length", 8, 128, 24},
 		{"history_depth", 0, 20, 3},
+		{"backups_keep", 1, 100, 10},
 	}
 	load := func(t *testing.T, key string, v int) (string, []string) {
 		t.Helper()

@@ -31,7 +31,8 @@ One row per command, in `pandora help` order. Flags may come before or after the
 | `merge` | `--base`, `--into` | `[OTHER...]` |
 | `id` | none | none |
 | `peer` | `-y`/`--yes`, `--json` | `add NAME KEY\|KEYFILE`, `list`, `rm NAME` |
-| `doctor` | `--fix`, `-y`/`--yes` | none |
+| `backup` | `-o`/`--output` | none |
+| `doctor` | `--fix`, `--from`, `-y`/`--yes` | none |
 | `passwd` | `--rotate-key` | none |
 | `gen` | `--length`, `--charset`, `--count` | none |
 | `config` | none | `path`, `get [KEY]` |
@@ -97,5 +98,5 @@ Every `--json` output is an indented array, `[]` when empty, and every key is al
 - The report text of `merge`, `doctor` and `import`.
 - The inside of the completion scripts.
 - The hidden commands `__complete` and `__clear-clipboard`.
-- The names of the side files in the config folder (`vault.json.bak`, `vault.lock`, `audit.log`, `vault.synced.json`, `vault.written`).
+- The names of the side files in the config folder (`vault.json.bak`, the `backups` folder, `vault.lock`, `audit.log`, `vault.synced.json`, `vault.written`).
 - The default key-derivation cost for new vaults; existing vaults keep opening.

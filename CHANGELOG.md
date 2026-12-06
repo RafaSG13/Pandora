@@ -4,7 +4,14 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+### Added
+- `pandora backup [-o DIR]`: copies the encrypted vault to a timestamped file in the `backups` folder of the config directory and keeps the newest `backups_keep` (default 10). `-o DIR` writes there instead and never deletes. An identical copy of the newest backup is not repeated.
+- `backups_keep` and `backups_auto` settings. With `backups_auto` (on by default) Pandora also backs up before an `import` that replaces secrets and before a `merge` that changes the vault.
+- `pandora doctor` lists the backups, and `doctor --fix --from NAME` restores one. The vault it replaces is kept as a new backup (or as `vault.json.corrupt` when damaged), so a restore can be undone.
+- When `vault.json.bak` is unusable, `doctor` points at a usable timestamped backup.
+
 ### Changed
+- `passwd` and `passwd --rotate-key` delete the timestamped backups (they hold the old password) and, with `backups_auto`, make a first one of the new vault.
 - Saving a secret is about twice as fast on small vaults and no longer reads the vault file twice: the backup `vault.json.bak` is a hard link to the previous file instead of a second copy, and `vault.written` is written without an fsync (losing its last line only makes Pandora treat one of its own writes as synced in).
 - `list` with thousands of secrets no longer takes quadratic time (5000 secrets: 49 ms to 20 ms).
 

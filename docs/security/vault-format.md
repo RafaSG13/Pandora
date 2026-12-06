@@ -10,6 +10,7 @@ In `<user config dir>/pandora`, wherever the vault is:
 
 | File | Purpose |
 | ---- | ------- |
+| `backups/vault-<UTC stamp>.json` | Timestamped byte copies of `vault.json` (see [Backup and recovery](../guides/backup-and-recovery.md#timestamped-backups)). Deleted whenever the password or data key changes, so none holds an old wrapping. |
 | `vault.json.bak` | The previous version, values included, still encrypted. Copied before every write. A password change or key rotation writes the new vault to both files, so the backup never keeps the old wrapping. |
 | `vault.json.corrupt` | A damaged `vault.json` kept aside by `pandora doctor --fix` when it restores the backup. A password change or key rotation deletes it, because it may hold the old wrapping. |
 | `vault.lock` | Exclusive write lock (`flock`, or `LockFileEx` on Windows). Never deleted. The kernel drops the lock when a process dies, so there is no stale-lock cleanup. |
