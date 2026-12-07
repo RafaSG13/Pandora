@@ -1,0 +1,31 @@
+docs/reference/cli-flags.md
+  h_e81853c41416fb 159-160
+  h_e81853c41416fb 20-21,129-158
+CHANGELOG.md
+  h_e81853c41416fb 8
+docs/STABILITY.md
+  h_e81853c41416fb 26-27
+internal/cli/edit.go
+  h_e81853c41416fb 1-176
+internal/cli/edit_test.go
+  h_e81853c41416fb 1-217
+internal/cli/registry.go
+  h_e81853c41416fb 129-147
+internal/cli/testdata/surface.txt
+  h_e81853c41416fb 46-58
+internal/store/secrets.go
+  h_e81853c41416fb 100-118,121,126,131,133,135,137-150,153,159-166
+internal/store/secrets_test.go
+  h_e81853c41416fb 10,237-326
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "3d4ed27fc3bdb9d228535bc2f273b974ceb4cfba",
+  "prompts": {},
+  "humans": {
+    "h_e81853c41416fb": {
+      "author": "RafaSG13 <rafasrrg13@gmail.com>"
+    }
+  }
+}
