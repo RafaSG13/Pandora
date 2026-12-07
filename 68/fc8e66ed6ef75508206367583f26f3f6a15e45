@@ -1,0 +1,26 @@
+.gitignore
+  h_e81853c41416fb 6
+AGENTS.md
+  h_e81853c41416fb 37-38,84,90
+CONTRIBUTING.md
+  h_e81853c41416fb 3
+README.md
+  h_e81853c41416fb 145
+docs/QA.md
+  h_e81853c41416fb 80
+docs/index.md
+  h_e81853c41416fb 103
+docs/security/threat-model.md
+  h_e81853c41416fb 70
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "68fc8e66ed6ef75508206367583f26f3f6a15e45",
+  "prompts": {},
+  "humans": {
+    "h_e81853c41416fb": {
+      "author": "RafaSG13 <rafasrrg13@gmail.com>"
+    }
+  }
+}
