@@ -43,6 +43,19 @@ command add
   flag --notes text
   flag --expires text
 
+command edit
+ args=title
+  flag --title text
+  flag -c --category category
+  flag -u --username text
+  flag -t --tag text repeat
+  flag --notes text
+  flag --expires text
+  flag --value-stdin none
+
+command tag
+ args=choice(add|rm)
+
 command rm
  args=title
   flag -y --yes none

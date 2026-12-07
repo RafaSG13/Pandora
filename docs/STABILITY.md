@@ -23,6 +23,8 @@ One row per command, in `pandora help` order. Flags may come before or after the
 | `restore` | `--version` | `TITLE` |
 | `log` | `--since`, `--json` | none |
 | `add` | `-c`/`--category`, `-u`/`--username`, `-t`/`--tag`, `--notes`, `--expires` | `TITLE` |
+| `edit` | `--title`, `-c`/`--category`, `-u`/`--username`, `-t`/`--tag`, `--notes`, `--expires`, `--value-stdin` | `TITLE` |
+| `tag` | none | `add TITLE TAG...`, `rm TITLE TAG...` |
 | `rm` | `-y`/`--yes` | `TITLE` |
 | `run` | `-s`/`--secret` | `… -- CMD [ARGS...]` |
 | `env` | `-s`/`--secret`, `--force` | none |

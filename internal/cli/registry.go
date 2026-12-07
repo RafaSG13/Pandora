@@ -127,6 +127,25 @@ func commands() []command {
 			run:  (*app).cmdAdd,
 		},
 		{
+			name: "edit", summary: "Change a secret's title, fields or value (history and dates kept)",
+			flags: []flagSpec{
+				{names: []string{"title"}, help: "new title", arg: argSpec{kind: argText}},
+				{names: []string{"c", "category"}, help: `category ("" clears it)`, arg: argSpec{kind: argCategory}},
+				{names: []string{"u", "username"}, help: `user name / login ("" clears it)`, arg: argSpec{kind: argText}},
+				{names: []string{"t", "tag"}, help: `replace the tags (repeat or comma-separate; "" clears them)`, arg: argSpec{kind: argText}, repeat: true},
+				{names: []string{"notes"}, help: `free-form notes ("" clears them)`, arg: argSpec{kind: argText}},
+				{names: []string{"expires"}, help: `expiry date, YYYY-MM-DD ("" clears it)`, arg: argSpec{kind: argText}},
+				{names: []string{"value-stdin"}, help: "also replace the value: read from stdin, or a hidden prompt on a terminal"},
+			},
+			args: title,
+			run:  (*app).cmdEdit,
+		},
+		{
+			name: "tag", summary: "Add or remove tags of a secret (tag add|rm TITLE TAG...)",
+			args: argSpec{kind: argChoice, choices: []string{"add", "rm"}},
+			run:  (*app).cmdTag,
+		},
+		{
 			name: "rm", summary: "Delete a secret",
 			flags: []flagSpec{yes("delete without asking")},
 			args:  title,

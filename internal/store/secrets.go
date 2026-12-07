@@ -97,39 +97,73 @@ func GetSecretValue(title string) (string, error) {
 // dropped past that depth); setting the value it already has changes nothing
 // but the metadata.
 func UpdateSecret(oldTitle string, meta SecretMeta, newValue *string) error {
-	if err := prepareMeta(&meta); err != nil {
-		return err
-	}
+	_, err := updateRecord(oldTitle, newValue, true, func(m *SecretMeta) { *m = meta })
+	return err
+}
+
+// EditSecret changes the secret titled title in place: edit receives a copy of
+// its current metadata and changes the fields it wants; Created is kept and
+// Updated set to today. A non-nil newValue replaces the value as in
+// UpdateSecret. Nothing is written, and changed is false, when neither the
+// metadata nor the value changes. Errors: ErrNotFound, ErrExists (rename onto
+// a used title), ErrValueTooLarge, and the validation errors of SaveSecret.
+func EditSecret(title string, newValue *string, edit func(*SecretMeta)) (changed bool, err error) {
+	return updateRecord(title, newValue, false, edit)
+}
+
+// updateRecord loads the vault under the lock, applies apply to a copy of the
+// metadata of the secret titled title, validates it and saves. A non-nil
+// newValue replaces the value (the old one goes to history). With always false,
+// nothing is written when neither the metadata nor the value changed.
+func updateRecord(title string, newValue *string, always bool, apply func(*SecretMeta)) (changed bool, err error) {
 	if newValue != nil {
 		if err := checkValueSize(*newValue); err != nil {
-			return err
+			return false, err
 		}
 	}
 	release, err := lockVault()
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer release()
 	recs, vf, err := loadForUpdate()
 	if err != nil {
-		return err
+		return false, err
 	}
-	idx := recordIndex(recs, oldTitle)
+	idx := recordIndex(recs, title)
 	if idx < 0 {
-		return ErrNotFound
+		return false, ErrNotFound
 	}
-	if meta.Title != oldTitle && recordIndex(recs, meta.Title) >= 0 {
-		return ErrExists
+	cur := recs[idx].SecretMeta
+	meta := cur
+	meta.Tags = slices.Clone(cur.Tags)
+	apply(&meta)
+	if err := prepareMeta(&meta); err != nil {
+		return false, err
+	}
+	meta.Created = cur.Created
+	valueChanged := newValue != nil && *newValue != recs[idx].Value
+	if !always && !valueChanged && sameMeta(meta, cur) {
+		return false, nil
+	}
+	if meta.Title != title && recordIndex(recs, meta.Title) >= 0 {
+		return false, ErrExists
 	}
 	today := time.Now().Format(DateLayout)
-	if newValue != nil && *newValue != recs[idx].Value {
+	if valueChanged {
 		recs[idx].replaceValue(*newValue, today)
 	}
-	meta.Created = recs[idx].Created
 	meta.Updated = today
 	recs[idx].SecretMeta = meta
 	recs[idx].Modified = time.Now().UnixNano()
-	return saveRecordsTo(vf, recs)
+	return true, saveRecordsTo(vf, recs)
+}
+
+// sameMeta reports whether a and b describe the same secret, ignoring Updated
+// and Created; nil and empty tags are equal.
+func sameMeta(a, b SecretMeta) bool {
+	return a.Title == b.Title && a.Category == b.Category && a.Username == b.Username &&
+		a.Expires == b.Expires && a.Notes == b.Notes && slices.Equal(a.Tags, b.Tags)
 }
 
 // DeleteSecret removes the secret titled title, with its previous values.

@@ -17,6 +17,8 @@ Commands:
   restore     Make a previous value of a secret current again
   log         Show the audit log (needs audit_log in config.json)
   add         Add a secret (value from stdin or a hidden prompt)
+  edit        Change a secret's title, fields or value (history and dates kept)
+  tag         Add or remove tags of a secret (tag add|rm TITLE TAG...)
   rm          Delete a secret
   run         Run a command with secrets injected as environment variables
   env         Print secrets as KEY=value dotenv lines
@@ -122,6 +124,38 @@ Usage: pandora add <title> [-c CATEGORY] [-u USERNAME] [--tag TAG] [--notes TEXT
     	user name / login
   -username string
     	user name / login
+```
+
+## `pandora edit`
+
+```text
+Usage: pandora edit <title> [--title NEW] [-c CATEGORY] [-u USERNAME] [--tag TAG] [--notes TEXT] [--expires YYYY-MM-DD] [--value-stdin]
+  -c string
+    	category ("" clears it)
+  -category string
+    	category ("" clears it)
+  -expires string
+    	expiry date, YYYY-MM-DD ("" clears it)
+  -notes string
+    	free-form notes ("" clears them)
+  -t value
+    	replace the tags (repeat or comma-separate; "" clears them)
+  -tag value
+    	replace the tags (repeat or comma-separate; "" clears them)
+  -title string
+    	new title
+  -u string
+    	user name / login ("" clears it)
+  -username string
+    	user name / login ("" clears it)
+  -value-stdin
+    	also replace the value: read from stdin, or a hidden prompt on a terminal
+```
+
+## `pandora tag`
+
+```text
+Usage: pandora tag add|rm <title> TAG...
 ```
 
 ## `pandora rm`
