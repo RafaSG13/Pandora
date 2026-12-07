@@ -549,7 +549,9 @@ func mergeVault(key []byte, basePath string, others []string, inSession bool) (M
 
 	if res.Changed {
 		if sameCredentials(merged, ours) {
-			err = writeVault(merged)
+			if err = autoBackupLocked(); err == nil {
+				err = writeVault(merged)
+			}
 		} else {
 			var backupErr error
 			if backupErr, err = commitVault(merged); err == nil {
@@ -559,6 +561,7 @@ func mergeVault(key []byte, basePath string, others []string, inSession bool) (M
 				if IsUnlocked() {
 					setSession(key, merged.WrappedKey)
 				}
+				res.Leftover = append(res.Leftover, refreshBackupsLocked()...)
 			}
 		}
 		if err != nil {

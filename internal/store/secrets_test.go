@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"runtime"
 	"testing"
+	"time"
 )
 
 const testPassword = "correct horse battery"
@@ -232,4 +233,94 @@ func saveRecords(recs []record) error {
 		return err
 	}
 	return saveRecordsTo(vf, recs)
+}
+
+func TestEditSecretChangesOnlyTheEditedFields(t *testing.T) {
+	setup(t)
+	if err := SaveSecret(SecretMeta{Title: "a", Category: "C", Created: "2026-01-02", Notes: "n", Tags: []string{"x"}}, "one"); err != nil {
+		t.Fatal(err)
+	}
+	changed, err := EditSecret("a", nil, func(m *SecretMeta) { m.Expires = "2031-01-02" })
+	if err != nil || !changed {
+		t.Fatalf("EditSecret = %v, %v; want true, nil", changed, err)
+	}
+	items, _ := LoadMetadata()
+	m := items[0]
+	if m.Category != "C" || m.Notes != "n" || !reflect.DeepEqual(m.Tags, []string{"x"}) || m.Created != "2026-01-02" || m.Expires != "2031-01-02" {
+		t.Errorf("meta = %+v; only Expires should have changed", m)
+	}
+	if want := time.Now().Format(DateLayout); m.Updated != want {
+		t.Errorf("Updated = %q, want %q", m.Updated, want)
+	}
+	if v, _ := GetSecretValue("a"); v != "one" {
+		t.Errorf("value = %q, want one", v)
+	}
+}
+
+func TestEditSecretRenameKeepsIDAndHistory(t *testing.T) {
+	setupHistory(t, 3)
+	mustSave(t, "old", "X", "v1")
+	id := idOf(t, "old")
+	v2 := "v2"
+	if changed, err := EditSecret("old", &v2, func(m *SecretMeta) { m.Title = "new" }); err != nil || !changed {
+		t.Fatalf("EditSecret = %v, %v", changed, err)
+	}
+	if got := idOf(t, "new"); got != id {
+		t.Errorf("record ID changed: %q -> %q", id, got)
+	}
+	if v, err := GetVersion("new", 1); err != nil || v != "v1" {
+		t.Errorf("GetVersion = %q, %v; want v1", v, err)
+	}
+	if _, err := GetSecretValue("old"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("old title err = %v, want ErrNotFound", err)
+	}
+}
+
+func TestEditSecretNoChangeWritesNothing(t *testing.T) {
+	setup(t)
+	mustSave(t, "a", "C", "one")
+	before, err := os.ReadFile(vaultPath(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	same := "one"
+	changed, err := EditSecret("a", &same, func(m *SecretMeta) { m.Category = "C" })
+	if err != nil || changed {
+		t.Fatalf("EditSecret = %v, %v; want false, nil", changed, err)
+	}
+	after, _ := os.ReadFile(vaultPath(t))
+	if string(before) != string(after) {
+		t.Error("vault.json changed although nothing did")
+	}
+}
+
+func TestEditSecretErrors(t *testing.T) {
+	setup(t)
+	mustSave(t, "a", "C", "one")
+	mustSave(t, "b", "C", "two")
+
+	if _, err := EditSecret("missing", nil, func(m *SecretMeta) { m.Category = "Z" }); !errors.Is(err, ErrNotFound) {
+		t.Errorf("missing title err = %v, want ErrNotFound", err)
+	}
+	if _, err := EditSecret("a", nil, func(m *SecretMeta) { m.Title = "b" }); !errors.Is(err, ErrExists) {
+		t.Errorf("rename onto a used title err = %v, want ErrExists", err)
+	}
+	if got := titles(t); !reflect.DeepEqual(got, []string{"a", "b"}) {
+		t.Errorf("titles = %v, want [a b]", got)
+	}
+	if v, _ := GetSecretValue("b"); v != "two" {
+		t.Errorf("b = %q, want two", v)
+	}
+	if _, err := EditSecret("a", nil, func(m *SecretMeta) { m.Category = "bad\x1b[31m" }); !errors.Is(err, ErrInvalidText) {
+		t.Errorf("control character err = %v, want ErrInvalidText", err)
+	}
+}
+
+func vaultPath(t *testing.T) string {
+	t.Helper()
+	p, err := VaultPath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
 }

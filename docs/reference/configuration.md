@@ -15,6 +15,8 @@ Optional settings live in `config.json` in Pandora's local config folder (`pando
   "compact": false,
   "history_depth": 3,
   "audit_log": false,
+  "backups_keep": 10,
+  "backups_auto": true,
   "vault_path": "~/Sync/pandora/vault.json",
   "background": "auto",
   "keys": { "copy": ["enter", "c"], "quit": ["q"] }
@@ -34,6 +36,8 @@ Optional settings live in `config.json` in Pandora's local config folder (`pando
 | `compact`           | `false`   | `true`, `false`                                | Start with one-line rows |
 | `history_depth`     | `3`       | `0`–`20` (`0` disables)                        | Previous values kept per secret when its value changes (see [Value history](../guides/history-and-audit.md#value-history)) |
 | `audit_log`         | `false`   | `true`, `false`                                | Record actions in the encrypted audit log (see [Audit log](../guides/history-and-audit.md#audit-log)) |
+| `backups_keep`      | `10`      | `1`–`100`                                      | Timestamped backups of the vault kept in the `backups` folder (see [Backups](../guides/backup-and-recovery.md#timestamped-backups)) |
+| `backups_auto`      | `true`    | `true`, `false`                                | Make a backup before an import that replaces secrets and before a merge |
 | `vault_path`        | `vault.json` in this folder | absolute path, or `~/…`              | Where the vault file lives, e.g. a synced folder (env `PANDORA_VAULT`). Symlinks are followed. The backup, lock and audit log always stay in this folder, so they belong to whichever vault is configured |
 | `background`        | `auto`    | `auto`, `light`, `dark`                        | Which colours to use. `auto` asks the terminal once at start; set `light` or `dark` to skip the question (a terminal that never answers delays the start by several seconds) |
 | `keys`              | see below | object: action → list of keys                  | Rebind the list-screen keys (see [Rebinding keys]#rebinding-keys) |

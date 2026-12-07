@@ -17,6 +17,8 @@ Commands:
   restore     Make a previous value of a secret current again
   log         Show the audit log (needs audit_log in config.json)
   add         Add a secret (value from stdin or a hidden prompt)
+  edit        Change a secret's title, fields or value (history and dates kept)
+  tag         Add or remove tags of a secret (tag add|rm TITLE TAG...)
   rm          Delete a secret
   run         Run a command with secrets injected as environment variables
   env         Print secrets as KEY=value dotenv lines
@@ -25,7 +27,8 @@ Commands:
   merge       Merge sync conflict copies or other vault files into the vault
   id          Print this vault's share key (give it to the machines that send you secrets)
   peer        Manage the vaults trusted to share secrets with this one (add, list, rm)
-  doctor      Check vault.json and its backup
+  backup      Copy the encrypted vault to a timestamped backup
+  doctor      Check vault.json and its backups
   passwd      Change the master password (--rotate-key also replaces the data key)
   gen         Generate random secrets (printed to stdout, not stored)
   config      Show the config file path or the effective settings
@@ -121,6 +124,38 @@ Usage: pandora add <title> [-c CATEGORY] [-u USERNAME] [--tag TAG] [--notes TEXT
     	user name / login
   -username string
     	user name / login
+```
+
+## `pandora edit`
+
+```text
+Usage: pandora edit <title> [--title NEW] [-c CATEGORY] [-u USERNAME] [--tag TAG] [--notes TEXT] [--expires YYYY-MM-DD] [--value-stdin]
+  -c string
+    	category ("" clears it)
+  -category string
+    	category ("" clears it)
+  -expires string
+    	expiry date, YYYY-MM-DD ("" clears it)
+  -notes string
+    	free-form notes ("" clears them)
+  -t value
+    	replace the tags (repeat or comma-separate; "" clears them)
+  -tag value
+    	replace the tags (repeat or comma-separate; "" clears them)
+  -title string
+    	new title
+  -u string
+    	user name / login ("" clears it)
+  -username string
+    	user name / login ("" clears it)
+  -value-stdin
+    	also replace the value: read from stdin, or a hidden prompt on a terminal
+```
+
+## `pandora tag`
+
+```text
+Usage: pandora tag add|rm <title> TAG...
 ```
 
 ## `pandora rm`
@@ -219,12 +254,24 @@ Usage: pandora peer add NAME KEY|KEYFILE [-y] | peer list [--json] | peer rm NAM
     	with add or rm, do not ask
 ```
 
+## `pandora backup`
+
+```text
+Usage: pandora backup [-o DIR]
+  -o DIR
+    	write to this DIR instead of the backups folder (no rotation there)
+  -output string
+    	same as -o
+```
+
 ## `pandora doctor`
 
 ```text
-Usage: pandora doctor [--fix] [-y]
+Usage: pandora doctor [--fix [--from BACKUP]] [-y]
   -fix
     	repair: restore a damaged vault.json from vault.json.bak
+  -from string
+    	with --fix, restore this backup from the list instead of vault.json.bak
   -y	with --fix, repair without asking
   -yes
     	with --fix, repair without asking

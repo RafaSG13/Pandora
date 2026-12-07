@@ -1,6 +1,6 @@
 exit ok=0 runtime=1 usage=2 expiring=3
 env PANDORA_MASTER_PASSWORD PANDORA_PASSPHRASE
-config keys lock_minutes ascii clipboard_seconds reveal_seconds expiry_warn_days gen_length gen_charset sort compact history_depth audit_log vault_path background keys
+config keys lock_minutes ascii clipboard_seconds reveal_seconds expiry_warn_days gen_length gen_charset sort compact history_depth audit_log backups_keep backups_auto vault_path background keys
 config key actions copy copy_username reveal view new edit delete reload sort tag filters compact history clear_clipboard lock help quit
 import formats pandora dotenv bitwarden-json
 export format pandora-export 1
@@ -42,6 +42,19 @@ command add
   flag -t --tag text repeat
   flag --notes text
   flag --expires text
+
+command edit
+ args=title
+  flag --title text
+  flag -c --category category
+  flag -u --username text
+  flag -t --tag text repeat
+  flag --notes text
+  flag --expires text
+  flag --value-stdin none
+
+command tag
+ args=choice(add|rm)
 
 command rm
  args=title
@@ -85,9 +98,14 @@ command peer
   flag -y --yes none
   flag --json none
 
+command backup
+ args=none
+  flag -o --output file
+
 command doctor
  args=none
   flag --fix none
+  flag --from text
   flag -y --yes none
 
 command passwd

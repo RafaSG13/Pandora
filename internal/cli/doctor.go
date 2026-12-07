@@ -13,13 +13,18 @@ import (
 func (a *app) cmdDoctor(args []string) error {
 	fs := flag.NewFlagSet("doctor", flag.ContinueOnError)
 	var fix, yes bool
+	var from string
 	fs.BoolVar(&fix, "fix", false, "repair: restore a damaged vault.json from vault.json.bak")
+	fs.StringVar(&from, "from", "", "with --fix, restore this backup from the list instead of vault.json.bak")
 	fs.BoolVar(&yes, "y", false, "with --fix, repair without asking")
 	fs.BoolVar(&yes, "yes", false, "with --fix, repair without asking")
-	if _, err := a.parse("doctor", "doctor [--fix] [-y]", fs, args, 0, 0); err != nil {
+	if _, err := a.parse("doctor", "doctor [--fix [--from BACKUP]] [-y]", fs, args, 0, 0); err != nil {
 		return err
 	}
-	if err := a.checkVaultFiles(fix, yes); err != nil {
+	if from != "" && !fix {
+		return usageErrorf("doctor: --from needs --fix")
+	}
+	if err := a.checkVaultFiles(fix, yes, from); err != nil {
 		return err
 	}
 	items, err := store.LoadMetadata()
@@ -33,7 +38,7 @@ func (a *app) cmdDoctor(args []string) error {
 // checkVaultFiles verifies vault.json and vault.json.bak with the master
 // password, prints what it found, restores the backup when fix allows it, and
 // leaves the vault unlocked.
-func (a *app) checkVaultFiles(fix, yes bool) error {
+func (a *app) checkVaultFiles(fix, yes bool, from string) error {
 	a.useVault()
 	if err := store.CheckOldData(); err != nil {
 		return err
@@ -52,6 +57,19 @@ func (a *app) checkVaultFiles(fix, yes bool) error {
 	}
 	fmt.Fprintf(a.out, "vault.json: %s\n", describeFile(rep.Vault))
 	fmt.Fprintf(a.out, "vault.json.bak: %s\n", describeFile(rep.Backup))
+	backups, err := store.InspectBackups(pw)
+	if err != nil {
+		return err
+	}
+	if len(backups) > 0 {
+		fmt.Fprintf(a.out, "Backups (%d, newest first):\n", len(backups))
+		for _, b := range backups {
+			fmt.Fprintf(a.out, "  %s: %s\n", b.Name, describeFile(b.FileReport))
+		}
+	}
+	if from != "" {
+		return a.restoreFromBackup(pw, from, backups, rep.Vault.Health, yes)
+	}
 
 	switch rep.Vault.Health {
 	case store.FileOK:
@@ -72,6 +90,11 @@ func (a *app) checkVaultFiles(fix, yes bool) error {
 
 	// vault.json is missing or damaged.
 	if rep.Backup.Health != store.FileOK {
+		for _, b := range backups {
+			if b.Health == store.FileOK {
+				return &exitError{code: exitRuntime, msg: fmt.Sprintf("vault.json cannot be repaired from vault.json.bak, but %s is usable; run 'pandora doctor --fix --from %s'", b.Name, b.Name)}
+			}
+		}
 		return &exitError{code: exitRuntime, msg: "vault.json cannot be repaired: there is no usable vault.json.bak. If you have a backup made with 'pandora export --values', import it into a new vault"}
 	}
 	if !fix {
@@ -85,6 +108,38 @@ func (a *app) checkVaultFiles(fix, yes bool) error {
 		return err
 	}
 	fmt.Fprintf(a.out, "Restored vault.json from vault.json.bak (%d secrets). A damaged file, if there was one, is kept as vault.json.corrupt.\n", rep.Backup.Entries)
+	return store.Unlock(pw)
+}
+
+// restoreFromBackup replaces the vault with the timestamped backup name. A
+// healthy vault is kept as a new backup first, a damaged one as
+// vault.json.corrupt, so no current data is lost.
+func (a *app) restoreFromBackup(pw, name string, backups []store.BackupReport, vault store.FileHealth, yes bool) error {
+	var chosen *store.BackupReport
+	for i := range backups {
+		if backups[i].Name == name {
+			chosen = &backups[i]
+		}
+	}
+	if chosen == nil {
+		return fmt.Errorf("%w: %s (doctor lists the backups)", store.ErrBackupNotFound, name)
+	}
+	if chosen.Health != store.FileOK {
+		return fmt.Errorf("%s cannot be restored: %s", name, describeFile(chosen.FileReport))
+	}
+	question := fmt.Sprintf("Replace vault.json with %s (%d secrets, saved %s)? Changes made after that are lost", name, chosen.Entries, chosen.FileReport.Modified.Format("2006-01-02 15:04"))
+	if vault == store.FileOK {
+		question += "; the current vault is kept as a new backup."
+	} else {
+		question += "."
+	}
+	if err := a.requireConfirmation(yes, question); err != nil {
+		return err
+	}
+	if err := store.RestoreBackup(pw, name); err != nil {
+		return err
+	}
+	fmt.Fprintf(a.out, "Restored vault.json from %s (%d secrets).\n", name, chosen.Entries)
 	return store.Unlock(pw)
 }
 

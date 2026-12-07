@@ -61,6 +61,7 @@ func (a *app) unlock() error {
 	cfg := a.loadConfig()
 	store.SetHistoryDepth(cfg.HistoryDepth)
 	store.SetAuditEnabled(cfg.AuditLog)
+	store.SetBackups(cfg.BackupsKeep, cfg.BackupsAuto)
 	return nil
 }
 
@@ -176,6 +177,8 @@ func (a *app) cmdPasswd(args []string) error {
 	if !store.Exists() {
 		return errors.New("no vault yet: run pandora once to create one")
 	}
+	cfg := a.loadConfig()
+	store.SetBackups(cfg.BackupsKeep, cfg.BackupsAuto)
 	old, err := a.readHidden("Current master password: ")
 	if err != nil {
 		return err

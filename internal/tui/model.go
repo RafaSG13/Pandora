@@ -185,6 +185,7 @@ func New() tea.Model {
 	applyBackground(cfg.Background)
 	store.SetHistoryDepth(cfg.HistoryDepth)
 	store.SetAuditEnabled(cfg.AuditLog)
+	store.SetBackups(cfg.BackupsKeep, cfg.BackupsAuto)
 	store.SetVaultPath(cfg.VaultPath)
 	if cfg.ASCII != nil && os.Getenv("PANDORA_ASCII") != "1" {
 		useGlyphs(*cfg.ASCII) // before any g use below; PANDORA_ASCII=1 already set it at init
