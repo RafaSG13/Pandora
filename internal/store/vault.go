@@ -143,14 +143,26 @@ var customVault atomic.Value // string; "" means the default
 func SetVaultPath(path string) { customVault.Store(path) }
 
 // stateDir is UserConfigDir()/pandora: the files that never leave this
-// machine (backup, lock, audit log) live there, wherever the vault is.
+// machine (backup, lock, audit log) live there, wherever the vault is. For a
+// profile they live in the profiles/NAME folder under it, so two vaults never
+// share a backup, a lock or an audit log.
 func stateDir() (string, error) {
 	dir, err := os.UserConfigDir()
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(dir, "pandora"), nil
+	dir = filepath.Join(dir, "pandora")
+	if name, _ := profileName.Load().(string); name != "" {
+		dir = filepath.Join(dir, "profiles", name)
+	}
+	return dir, nil
 }
+
+var profileName atomic.Value // string; "" means no profile
+
+// SetProfile names the profile whose vault is in use ("" for none). The caller
+// has validated name (config.ValidProfileName): it becomes a folder name.
+func SetProfile(name string) { profileName.Store(name) }
 
 // localFile returns name inside stateDir.
 func localFile(name string) (string, error) {
@@ -173,6 +185,10 @@ func VaultPath() (string, error) {
 	}
 	return resolveLinks(p)
 }
+
+// ResolvePath resolves symlinks in p the way VaultPath does, so a configured
+// path can be compared with the vault in use.
+func ResolvePath(p string) (string, error) { return resolveLinks(p) }
 
 // resolveLinks follows symlinks in p. Unlike filepath.EvalSymlinks it accepts
 // a path that does not exist yet, or a link whose target does not exist yet:

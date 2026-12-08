@@ -89,6 +89,9 @@ type app struct {
 	// skipSyncWarning stops unlock from looking for sync conflict copies
 	// (merge does that itself).
 	skipSyncWarning bool
+	// vaultArg is the global --vault value; vaultErr is why it did not resolve.
+	vaultArg string
+	vaultErr error
 }
 
 // Run executes the command line (without the program name) and returns the
@@ -152,6 +155,18 @@ func newApp(stdin io.Reader, stdout, stderr io.Writer) *app {
 }
 
 func (a *app) run(args []string) int {
+	vault, args, err := VaultFlag(args)
+	if err != nil {
+		fmt.Fprintf(a.err, "pandora: %v\n", err)
+		return exitUsage
+	}
+	if vault != "" {
+		a.vaultArg = vault
+		if a.loadConfig(); a.vaultErr != nil {
+			fmt.Fprintf(a.err, "pandora: %v\n", a.vaultErr)
+			return exitUsage
+		}
+	}
 	if len(args) == 0 {
 		fmt.Fprint(a.out, topUsage())
 		return exitOK
@@ -161,7 +176,7 @@ func (a *app) run(args []string) int {
 		fmt.Fprintf(a.err, "pandora: unknown command %q\n\n%s", args[0], topUsage())
 		return exitUsage
 	}
-	err := cmd.run(a, args[1:])
+	err = cmd.run(a, args[1:])
 
 	var ee *exitError
 	switch {

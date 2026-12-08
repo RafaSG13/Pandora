@@ -146,6 +146,14 @@ func commands() []command {
 			run:  (*app).cmdTag,
 		},
 		{
+			name: "profile", summary: "List the vault profiles of config.json (use one with --vault NAME)",
+			flags: []flagSpec{
+				{names: []string{"json"}, help: "print JSON instead of a table"},
+			},
+			args: argSpec{kind: argChoice, choices: []string{"list"}},
+			run:  (*app).cmdProfile,
+		},
+		{
 			name: "rm", summary: "Delete a secret",
 			flags: []flagSpec{yes("delete without asking")},
 			args:  title,
@@ -309,7 +317,7 @@ func topUsage() string {
 		width = max(width, len(c.name))
 	}
 	var b strings.Builder
-	b.WriteString("Usage: pandora [command]\n\nWithout a command Pandora opens the interactive interface.\n\nCommands:\n")
+	b.WriteString("Usage: pandora [--vault FILE|PROFILE] [command]\n\nWithout a command Pandora opens the interactive interface.\n--vault picks the vault for this run: a profile from config.json or a file.\n\nCommands:\n")
 	for _, c := range cmds {
 		fmt.Fprintf(&b, "  %-*s  %s\n", width, c.name, c.summary)
 	}

@@ -123,6 +123,8 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m.updateViewer(msg)
 		case modePicker:
 			return m.updatePicker(msg)
+		case modeProfiles:
+			return m.updateProfiles(msg)
 		case modeMerge:
 			return m.updateConfirmMerge(msg)
 		}
@@ -185,6 +187,9 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m.cycleTag(), nil
 		case "filters":
 			m.openPicker()
+			return m, nil
+		case "profile":
+			m.openProfiles()
 			return m, nil
 		case "compact":
 			m.compact = !m.compact
@@ -361,7 +366,7 @@ func (m *model) lock() {
 	m.list.ResetFilter()
 	m.list.SetItems(nil)
 	m.total, m.expiring, m.loadErr = 0, 0, ""
-	m.viewTop, m.picker = 0, pickerState{}
+	m.viewTop, m.picker, m.profiles = 0, pickerState{}, profileState{}
 	m.mergeCopies, m.mergeDeclined = nil, ""
 	m.categories, m.category, m.scroll = nil, "", 0
 	m.tags, m.tag = nil, ""

@@ -3,6 +3,7 @@ package tui
 import (
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -54,6 +55,8 @@ func (m model) view() string {
 		return m.placeModal(m.renderViewer())
 	case modePicker:
 		return m.placeModal(m.renderPicker())
+	case modeProfiles:
+		return m.placeModal(m.renderProfiles())
 	case modeMerge:
 		return m.placeModal(m.renderConfirmMerge())
 	case modeHelp:
@@ -619,7 +622,7 @@ type helpGroup struct {
 // renderHelpOverlay. Browse rows that bind an action show the effective keys.
 func (m model) helpColumns() [][]helpGroup {
 	k := m.keys
-	return [][]helpGroup{
+	cols := [][]helpGroup{
 		{
 			{"Browse", [][2]string{
 				{"↑/↓ j/k", "move"},
@@ -664,6 +667,11 @@ func (m model) helpColumns() [][]helpGroup {
 			}},
 		},
 	}
+	if len(m.cfg.Profiles) > 0 { // only worth a row (the help must still fit) when there is something to switch to
+		rows := &cols[0][0].rows
+		*rows = slices.Insert(*rows, 8, [2]string{k.label("profile"), "switch vault profile"})
+	}
+	return cols
 }
 
 // helpChrome is the rows around the help overlay's text: its border and
@@ -766,6 +774,8 @@ func (m model) renderHelp() string {
 		keys = [][2]string{{"↑/↓ pgup/pgdn", "scroll"}, {"c", "copy"}, {"esc", "close"}}
 	case modePicker:
 		keys = [][2]string{{"↑/↓", "choose"}, {"enter", "apply"}, {"esc", "close"}}
+	case modeProfiles:
+		keys = [][2]string{{"↑/↓", "choose"}, {"enter", "switch"}, {"esc", "close"}}
 	case modeMerge:
 		keys = [][2]string{{"y", "merge"}, {"any other key", "not now"}}
 	case modeHelp:
@@ -821,6 +831,12 @@ func (m model) renderHelp() string {
 			}
 		}
 		line = renderKeys(keys)
+	}
+	if m.profile != "" { // right-aligned, only when it fits
+		tag := subtleStyle.Render("profile ") + keyStyle.Render(m.profile)
+		if room := m.width - lipgloss.Width(line) - lipgloss.Width(tag); room >= 2 {
+			line += strings.Repeat(" ", room) + tag
+		}
 	}
 	return lipgloss.NewStyle().MaxWidth(m.width).Render(line)
 }

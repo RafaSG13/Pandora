@@ -46,12 +46,13 @@ const (
 	modeForm
 	modeConfirmDelete
 	modeHelp
-	modeUnlock  // asks for the master password; nothing is loaded
-	modeSetup   // first run: choose the master password (or migrate an old store)
-	modeHistory // previous values of one secret
-	modeView    // the whole revealed value of one secret, scrollable
-	modePicker  // choose a category or tag filter
-	modeMerge   // offer to merge the sync conflict copies next to the vault
+	modeUnlock   // asks for the master password; nothing is loaded
+	modeSetup    // first run: choose the master password (or migrate an old store)
+	modeHistory  // previous values of one secret
+	modeView     // the whole revealed value of one secret, scrollable
+	modePicker   // choose a category or tag filter
+	modeMerge    // offer to merge the sync conflict copies next to the vault
+	modeProfiles // choose the vault profile to switch to
 )
 
 // Form fields, in tab order.
@@ -168,6 +169,8 @@ type model struct {
 	hist     historyState // the previous-values screen (modeHistory)
 	viewTop  int          // first wrapped line shown in modeView
 	picker   pickerState  // the category/tag picker (modePicker)
+	profiles profileState // the profile switcher (modeProfiles)
+	profile  string       // name of the profile in use; "" for the default or a plain path
 	// mergeCopies are the conflict copies modeMerge offers to merge;
 	// mergeDeclined is the set (joined by NUL) the user said "not now" to.
 	mergeCopies   []string
@@ -177,8 +180,22 @@ type model struct {
 	helpScroll int // first help line shown when the overlay does not fit
 }
 
+// Option changes how New starts.
+type Option func(*options)
+
+type options struct{ vault string }
+
+// WithVault starts on the vault named by arg (a profile or a file, as in
+// config.Settings.UseVault), over the environment and the config file. The
+// caller has checked that it resolves.
+func WithVault(arg string) Option { return func(o *options) { o.vault = arg } }
+
 // New returns the root model, populated from the stored metadata.
-func New() tea.Model {
+func New(opts ...Option) tea.Model {
+	var o options
+	for _, opt := range opts {
+		opt(&o)
+	}
 	applyColorMode(detectNoColor(os.Getenv)) // before any style can resolve a colour
 
 	cfg, warns := config.Load(os.Getenv)
@@ -186,7 +203,13 @@ func New() tea.Model {
 	store.SetHistoryDepth(cfg.HistoryDepth)
 	store.SetAuditEnabled(cfg.AuditLog)
 	store.SetBackups(cfg.BackupsKeep, cfg.BackupsAuto)
+	if o.vault != "" {
+		if err := cfg.UseVault(o.vault); err != nil {
+			warns = append(warns, err.Error())
+		}
+	}
 	store.SetVaultPath(cfg.VaultPath)
+	store.SetProfile(cfg.Profile)
 	if cfg.ASCII != nil && os.Getenv("PANDORA_ASCII") != "1" {
 		useGlyphs(*cfg.ASCII) // before any g use below; PANDORA_ASCII=1 already set it at init
 	}
@@ -236,6 +259,7 @@ func New() tea.Model {
 		now:        time.Now,
 		lockAfter:  cfg.LockAfter,
 		cfg:        cfg,
+		profile:    cfg.Profile,
 		sort:       sortModeByName(cfg.Sort),
 		compact:    cfg.Compact,
 		spinner:    sp,

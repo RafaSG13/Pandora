@@ -20,6 +20,7 @@ func setup(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, ".config"))
 	t.Setenv("AppData", dir)
 	SetVaultPath("")
+	SetProfile("")
 	FastKDFForTests()
 	t.Cleanup(Lock)
 	Lock()

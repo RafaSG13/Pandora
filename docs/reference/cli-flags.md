@@ -5,9 +5,10 @@
 Every command and flag, exactly as `pandora help` and `pandora <command> -h` print them. For what each command does, see the [command-line guide](cli.md).
 
 ```text
-Usage: pandora [command]
+Usage: pandora [--vault FILE|PROFILE] [command]
 
 Without a command Pandora opens the interactive interface.
+--vault picks the vault for this run: a profile from config.json or a file.
 
 Commands:
   list        List secrets (metadata only)
@@ -19,6 +20,7 @@ Commands:
   add         Add a secret (value from stdin or a hidden prompt)
   edit        Change a secret's fields or value (history and dates kept); without flags, in $EDITOR
   tag         Add or remove tags of a secret (tag add|rm TITLE TAG...)
+  profile     List the vault profiles of config.json (use one with --vault NAME)
   rm          Delete a secret
   run         Run a command with secrets injected as environment variables
   env         Print secrets as KEY=value dotenv lines
@@ -157,6 +159,14 @@ Usage: pandora edit <title> [--title NEW] [-c CATEGORY] [-u USERNAME] [--tag TAG
 
 ```text
 Usage: pandora tag add|rm <title> TAG...
+```
+
+## `pandora profile`
+
+```text
+Usage: pandora profile list [--json]
+  -json
+    	print JSON instead of a table
 ```
 
 ## `pandora rm`
@@ -314,6 +324,7 @@ Usage: pandora gen [--length N] [--charset alnum|symbols|hex] [--count N]
     	how many secrets to print, 1 to 100 (default 1)
   -length int
     	length of each secret, 8 to 128 (default 24)
+pandora: warning: config.json: profiles: profile "rel": must be an absolute path or start with ~/
 ```
 
 ## `pandora config`
