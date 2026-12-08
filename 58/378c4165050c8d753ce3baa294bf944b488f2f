@@ -1,0 +1,60 @@
+docs/reference/cli-flags.md
+  h_e81853c41416fb 8
+  h_e81853c41416fb 11,23,164-171,327
+internal/tui/model.go
+  h_e81853c41416fb 54
+  h_e81853c41416fb 49-53,55,172-173,183-192,194-198,206-210,212,262
+CHANGELOG.md
+  h_e81853c41416fb 8
+cmd/pandora/main.go
+  h_e81853c41416fb 11,19-24,27-35,37
+docs/STABILITY.md
+  h_e81853c41416fb 15,28,89
+docs/reference/cli.md
+  h_e81853c41416fb 3,14
+docs/reference/configuration.md
+  h_e81853c41416fb 41-42,58
+internal/cli/cli.go
+  h_e81853c41416fb 92-94,158-169,179
+internal/cli/cli_test.go
+  h_e81853c41416fb 39
+internal/cli/config.go
+  h_e81853c41416fb 4,21-23,29-30,33-60
+internal/cli/profile.go
+  h_e81853c41416fb 1-63
+internal/cli/profile_test.go
+  h_e81853c41416fb 1-131
+internal/cli/registry.go
+  h_e81853c41416fb 148-155,320
+internal/cli/testdata/surface.txt
+  h_e81853c41416fb 3-4,59-62
+internal/config/config.go
+  h_e81853c41416fb 60,70,94-97,145,326-331,528-534,546-632
+internal/config/profiles_test.go
+  h_e81853c41416fb 1-82
+internal/store/secrets_test.go
+  h_e81853c41416fb 23
+internal/store/vault.go
+  h_e81853c41416fb 146-148,154-158,161-166,189-192
+internal/tui/profiles.go
+  h_e81853c41416fb 1-112
+internal/tui/profiles_test.go
+  h_e81853c41416fb 1-101
+internal/tui/update.go
+  h_e81853c41416fb 126-127,191-193,369
+internal/tui/update_test.go
+  h_e81853c41416fb 49
+internal/tui/view.go
+  h_e81853c41416fb 6,58-59,625,670-674,777-778,835-840
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "58378c4165050c8d753ce3baa294bf944b488f2f",
+  "prompts": {},
+  "humans": {
+    "h_e81853c41416fb": {
+      "author": "RafaSG13 <rafasrrg13@gmail.com>"
+    }
+  }
+}
