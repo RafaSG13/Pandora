@@ -36,6 +36,7 @@ func isolate(t *testing.T) {
 		store.SetAuditEnabled(false)
 		store.SetBackups(store.DefaultBackupsKeep, false)
 		store.SetVaultPath("")
+		store.SetProfile("")
 	}
 	resetSettings()
 	t.Cleanup(resetSettings)

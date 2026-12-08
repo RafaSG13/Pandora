@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"strings"
@@ -17,15 +18,46 @@ func (a *app) loadConfig() config.Settings {
 		for _, w := range warns {
 			fmt.Fprintf(a.err, "pandora: warning: %s\n", w)
 		}
+		if a.vaultArg != "" { // --vault beats the environment and the file
+			a.vaultErr = s.UseVault(a.vaultArg)
+		}
 		a.cfg = &s
 	}
 	return *a.cfg
 }
 
-// useVault points the store at the vault chosen by vault_path / PANDORA_VAULT.
+// useVault points the store at the vault chosen by --vault, PANDORA_VAULT or
+// vault_path (in that order), and at the side files of its profile, if any.
 // Every command reaches the vault through unlock, checkVaultFiles, cmdPasswd or
 // cmdComplete, and each calls it first.
-func (a *app) useVault() { store.SetVaultPath(a.loadConfig().VaultPath) }
+func (a *app) useVault() {
+	cfg := a.loadConfig()
+	store.SetVaultPath(cfg.VaultPath)
+	store.SetProfile(cfg.Profile)
+}
+
+// VaultFlag splits a leading global --vault VALUE (or --vault=VALUE) off args.
+// It returns the value ("" when absent) and the rest, which starts with the
+// command, if any.
+func VaultFlag(args []string) (vault string, rest []string, err error) {
+	for len(args) > 0 {
+		switch a := args[0]; {
+		case a == "--vault":
+			if len(args) < 2 {
+				return "", nil, errors.New("--vault needs a profile name or a vault file")
+			}
+			vault, args = args[1], args[2:]
+		case strings.HasPrefix(a, "--vault="):
+			vault, args = strings.TrimPrefix(a, "--vault="), args[1:]
+		default:
+			return vault, args, nil
+		}
+		if vault == "" {
+			return "", nil, errors.New("--vault needs a profile name or a vault file")
+		}
+	}
+	return vault, args, nil
+}
 
 // cmdConfig shows where the config file lives or what is in effect. It is
 // read-only: the file is edited by hand. It does not unlock the vault.

@@ -5,6 +5,7 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 ## [Unreleased]
 
 ### Added
+- Vault profiles: a `profiles` map in `config.json` (name to vault file), a global `pandora --vault NAME|FILE` that picks the vault for one run (over `PANDORA_VAULT` and `vault_path`), `pandora profile list`, and a `P` key in the interface that locks the vault and switches to another profile (the footer shows the one in use). Each profile keeps its own backup, lock, audit log and backups folder under `profiles/NAME` in the config folder.
 - `pandora edit TITLE` without flags opens the value and then the notes in `$VISUAL` or `$EDITOR`, through a `0600` file in a private directory that is overwritten and removed afterwards. It warns that editors may keep swap or backup files, and refuses when no editor is set.
 - `pandora inject [-i TEMPLATE] [-o FILE]` replaces `pandora://TITLE` references in a template by the secret values (output files are `0600`, never overwritten without `--force`, nothing is written if a title is unknown), and `pandora run --env-file FILE` reads `NAME=pandora://TITLE` lines from a dotenv file. Both record one audit entry per secret.
 - `pandora edit TITLE` changes a secret from scripts: `--title`, `-c`, `-u`, `--tag` (replaces the tags), `--notes`, `--expires` and `--value-stdin`. Only the flags you give change anything (`""` clears a field); history, the creation date and the record are kept, and nothing is written when nothing changes. `pandora tag add|rm TITLE TAG...` adds or removes tags.

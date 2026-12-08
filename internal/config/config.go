@@ -57,7 +57,7 @@ var Keys = []string{
 	"lock_minutes", "ascii", "clipboard_seconds", "reveal_seconds",
 	"expiry_warn_days", "gen_length", "gen_charset", "sort", "compact", "history_depth", "audit_log",
 	"backups_keep", "backups_auto",
-	"vault_path", "background", "keys",
+	"vault_path", "profiles", "background", "keys",
 }
 
 var sortNames = []string{"created", "name", "category"}
@@ -67,7 +67,7 @@ var backgroundNames = []string{"auto", "light", "dark"}
 // KeyActions lists the rebindable browse-mode actions in display order.
 var KeyActions = []string{
 	"copy", "copy_username", "reveal", "view", "new", "edit", "delete", "reload", "sort", "tag", "filters",
-	"compact", "history", "clear_clipboard", "lock", "help", "quit",
+	"compact", "history", "profile", "clear_clipboard", "lock", "help", "quit",
 }
 
 // reservedKeys can never be rebound: digits pick categories, "/" filters and
@@ -91,6 +91,10 @@ type Settings struct {
 	BackupsAuto    bool   // back up before an import that replaces secrets, a merge
 	Background     string // auto, light or dark; auto asks the terminal
 	VaultPath      string // absolute vault file; "" = vault.json in the config directory
+	// Profiles maps a profile name to an absolute vault file. Profile is the
+	// name of the profile VaultPath came from (UseVault), or "".
+	Profiles map[string]string
+	Profile  string
 	// KeyBindings maps each action in KeyActions to its browse-mode keys
 	// (tea.KeyMsg.String() form). Always fully populated.
 	KeyBindings map[string][]string
@@ -138,6 +142,7 @@ func DefaultKeyBindings() map[string][]string {
 		"filters":         {"f"},
 		"compact":         {"t"},
 		"history":         {"H"},
+		"profile":         {"P"},
 		"clear_clipboard": {"x"},
 		"lock":            {"L"},
 		"help":            {"?"},
@@ -318,6 +323,12 @@ func set(s *Settings, key string, raw json.RawMessage) error {
 			return err
 		}
 		s.VaultPath = p
+	case "profiles":
+		profiles, err := parseProfiles(raw)
+		if err != nil {
+			return err
+		}
+		s.Profiles = profiles
 	case "keys":
 		merged, err := mergeKeyBindings(raw)
 		if err != nil {
@@ -514,6 +525,13 @@ func (s Settings) Get(key string) (string, bool) {
 			return "", true
 		}
 		return filepath.Join(filepath.Dir(p), "vault.json"), true
+	case "profiles":
+		names := s.ProfileNames()
+		parts := make([]string, len(names))
+		for i, n := range names {
+			parts[i] = n + "=" + s.Profiles[n]
+		}
+		return strings.Join(parts, " "), true
 	case "background":
 		return s.Background, true
 	case "keys":
@@ -524,4 +542,91 @@ func (s Settings) Get(key string) (string, bool) {
 		return strings.Join(parts, " "), true
 	}
 	return "", false
+}
+
+// MaxProfileNameLen bounds a profile name; it names a folder for the profile's
+// side files.
+const MaxProfileNameLen = 32
+
+// ValidProfileName reports whether name can be a profile: ASCII letters,
+// digits, "." "_" "-", starting with a letter or digit.
+func ValidProfileName(name string) bool {
+	if name == "" || len(name) > MaxProfileNameLen {
+		return false
+	}
+	for i, r := range name {
+		alnum := r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9'
+		if !alnum && (i == 0 || r != '.' && r != '_' && r != '-') {
+			return false
+		}
+	}
+	return true
+}
+
+// parseProfiles reads the profiles object: names to vault paths (absolute or
+// ~/). The whole object is accepted or rejected as one unit.
+func parseProfiles(raw json.RawMessage) (map[string]string, error) {
+	var in map[string]string
+	if string(raw) == "null" || json.Unmarshal(raw, &in) != nil || in == nil {
+		return nil, errors.New("must be an object of profile names to vault paths")
+	}
+	out := make(map[string]string, len(in))
+	names := make([]string, 0, len(in))
+	for n := range in {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	for _, n := range names {
+		if !ValidProfileName(n) {
+			return nil, fmt.Errorf("profile name %q: use letters, digits, . _ - (up to %d, starting with a letter or digit)", n, MaxProfileNameLen)
+		}
+		if in[n] == "" {
+			return nil, fmt.Errorf("profile %q: path must not be empty", n)
+		}
+		p, err := expandVaultPath(in[n])
+		if err != nil {
+			return nil, fmt.Errorf("profile %q: %v", n, err)
+		}
+		out[n] = p
+	}
+	return out, nil
+}
+
+// ProfileNames lists the profiles in alphabetical order.
+func (s Settings) ProfileNames() []string {
+	names := make([]string, 0, len(s.Profiles))
+	for n := range s.Profiles {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	return names
+}
+
+// UseVault makes arg the vault in effect, over the environment and the file:
+// a profile name, or a path (absolute, ~/..., or relative to the current
+// directory) when it contains a path separator or starts with "." or "~".
+// A profile name beats a file of the same name.
+func (s *Settings) UseVault(arg string) error {
+	if p, ok := s.Profiles[arg]; ok {
+		s.VaultPath, s.Profile = p, arg
+		return nil
+	}
+	if arg == "" {
+		return errors.New("--vault needs a profile name or a vault file")
+	}
+	if !strings.ContainsAny(arg, `/\`) && arg[0] != '.' && arg[0] != '~' {
+		if len(s.Profiles) == 0 {
+			return fmt.Errorf("unknown profile %q (no profiles in config.json; for a file, write a path such as ./%s)", arg, arg)
+		}
+		return fmt.Errorf("unknown profile %q (profiles: %s)", arg, strings.Join(s.ProfileNames(), ", "))
+	}
+	p, err := expandVaultPath(arg)
+	if errors.Is(err, errVaultPathRelative) {
+		p, err = filepath.Abs(arg)
+	}
+	if err != nil {
+		return fmt.Errorf("--vault %q: %v", arg, err)
+	}
+	s.VaultPath, s.Profile = p, ""
+	return nil
 }

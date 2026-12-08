@@ -1,7 +1,7 @@
 exit ok=0 runtime=1 usage=2 expiring=3
 env PANDORA_MASTER_PASSWORD PANDORA_PASSPHRASE
-config keys lock_minutes ascii clipboard_seconds reveal_seconds expiry_warn_days gen_length gen_charset sort compact history_depth audit_log backups_keep backups_auto vault_path background keys
-config key actions copy copy_username reveal view new edit delete reload sort tag filters compact history clear_clipboard lock help quit
+config keys lock_minutes ascii clipboard_seconds reveal_seconds expiry_warn_days gen_length gen_charset sort compact history_depth audit_log backups_keep backups_auto vault_path profiles background keys
+config key actions copy copy_username reveal view new edit delete reload sort tag filters compact history profile clear_clipboard lock help quit
 import formats pandora dotenv bitwarden-json
 export format pandora-export 1
 
@@ -55,6 +55,10 @@ command edit
 
 command tag
  args=choice(add|rm)
+
+command profile
+ args=choice(list)
+  flag --json none
 
 command rm
  args=title

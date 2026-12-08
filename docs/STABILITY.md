@@ -12,7 +12,7 @@ Everything under **May change in minor releases** is not part of the promise.
 
 ### Commands and flags
 
-One row per command, in `pandora help` order. Flags may come before or after the positional arguments. `--` ends flag parsing; for `run`, everything after the first `--` is the child command. `help`, `-h` and `--help` are aliases, as are `version` and `--version`. The full help text of every flag is in [Command flags](reference/cli-flags.md).
+One row per command, in `pandora help` order. Flags may come before or after the positional arguments. `--` ends flag parsing; for `run`, everything after the first `--` is the child command. The global flag `--vault FILE|PROFILE` (also `--vault=VALUE`) may precede the command, or stand alone to open the interface on that vault. `help`, `-h` and `--help` are aliases, as are `version` and `--version`. The full help text of every flag is in [Command flags](reference/cli-flags.md).
 
 | Command | Flags | Arguments |
 | ------- | ----- | --------- |
@@ -25,6 +25,7 @@ One row per command, in `pandora help` order. Flags may come before or after the
 | `add` | `-c`/`--category`, `-u`/`--username`, `-t`/`--tag`, `--notes`, `--expires` | `TITLE` |
 | `edit` | `--title`, `-c`/`--category`, `-u`/`--username`, `-t`/`--tag`, `--notes`, `--expires`, `--value-stdin` | `TITLE` |
 | `tag` | none | `add TITLE TAG...`, `rm TITLE TAG...` |
+| `profile` | `--json` | `list` |
 | `rm` | `-y`/`--yes` | `TITLE` |
 | `run` | `-s`/`--secret`, `--env-file` | `… -- CMD [ARGS...]` |
 | `inject` | `-i`/`--input`, `-o`/`--output`, `--force` | none |
@@ -85,7 +86,7 @@ Every `--json` output is an indented array, `[]` when empty, and every key is al
 - `pandora-share` version 1 and the `pandora-share-1:` share key: see [Sharing](security/sharing.md).
 - The `import --format` values `pandora`, `dotenv` and `bitwarden-json`.
 - The git merge driver command `pandora merge --base %O --into %A %B`.
-- `vault_path` in `config.json` and `PANDORA_VAULT`.
+- `vault_path` in `config.json` and `PANDORA_VAULT`, and `profiles` with `--vault`.
 
 ### Configuration and environment
 
