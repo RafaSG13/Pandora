@@ -1,0 +1,24 @@
+CHANGELOG.md
+  h_e81853c41416fb 8
+docs/reference/cli-flags.md
+  h_e81853c41416fb 20
+docs/reference/cli.md
+  h_e81853c41416fb 15-16
+internal/cli/edit.go
+  h_e81853c41416fb 8-10,13,19-20,53,182-292
+internal/cli/edit_test.go
+  h_e81853c41416fb 6,218-320
+internal/cli/registry.go
+  h_e81853c41416fb 130
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "768b94adf09ffafe031f8bea55d72f4501beab2c",
+  "prompts": {},
+  "humans": {
+    "h_e81853c41416fb": {
+      "author": "RafaSG13 <rafasrrg13@gmail.com>"
+    }
+  }
+}
