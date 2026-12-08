@@ -127,7 +127,7 @@ func commands() []command {
 			run:  (*app).cmdAdd,
 		},
 		{
-			name: "edit", summary: "Change a secret's title, fields or value (history and dates kept)",
+			name: "edit", summary: "Change a secret's fields or value (history and dates kept); without flags, in $EDITOR",
 			flags: []flagSpec{
 				{names: []string{"title"}, help: "new title", arg: argSpec{kind: argText}},
 				{names: []string{"c", "category"}, help: `category ("" clears it)`, arg: argSpec{kind: argCategory}},

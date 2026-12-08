@@ -17,7 +17,7 @@ Commands:
   restore     Make a previous value of a secret current again
   log         Show the audit log (needs audit_log in config.json)
   add         Add a secret (value from stdin or a hidden prompt)
-  edit        Change a secret's title, fields or value (history and dates kept)
+  edit        Change a secret's fields or value (history and dates kept); without flags, in $EDITOR
   tag         Add or remove tags of a secret (tag add|rm TITLE TAG...)
   rm          Delete a secret
   run         Run a command with secrets injected as environment variables
