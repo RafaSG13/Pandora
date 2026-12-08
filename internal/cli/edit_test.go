@@ -3,6 +3,7 @@ package cli
 import (
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -122,7 +123,6 @@ func TestEditUsageErrorsWriteNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, args := range [][]string{
-		{"edit", "a"},
 		{"edit", "a", "--title", ""},
 		{"edit", "a", "--expires", "2031-13-40"},
 		{"edit", "a", "--tag", "two words"},
@@ -214,4 +214,107 @@ func vaultFilePath(t *testing.T) string {
 		t.Fatal(err)
 	}
 	return p
+}
+
+// fakeEditor writes an editor script that records where it ran and replaces
+// value.txt and notes.txt with the given text (a file is left alone when its
+// text is empty and keep is true).
+func fakeEditor(t *testing.T, value, notes string) (script, log string) {
+	t.Helper()
+	skipWithoutSh(t)
+	dir := t.TempDir()
+	log = filepath.Join(dir, "log")
+	script = filepath.Join(dir, "editor.sh")
+	body := `#!/bin/sh
+echo "$1" >> "` + log + `"
+ls -l "$1" | cut -c1-10 >> "` + log + `"
+case "$1" in
+*value.txt) ` + value + ` ;;
+*notes.txt) ` + notes + ` ;;
+esac
+`
+	if err := os.WriteFile(script, []byte(body), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	return script, log
+}
+
+func TestEditWithoutFlagsEditsValueAndNotesInTheEditor(t *testing.T) {
+	seedEditable(t)
+	script, log := fakeEditor(t, `printf 'line1\nline2\n' > "$1"`, `printf 'new note\n' > "$1"`)
+	code, stdout, stderr := harness{env: map[string]string{"EDITOR": script}}.run(t, "edit", "a")
+	if code != 0 {
+		t.Fatalf("exit %d, stderr %q", code, stderr)
+	}
+	if strings.Contains(stdout+stderr, "line1") {
+		t.Errorf("value printed: %q %q", stdout, stderr)
+	}
+	if !strings.Contains(stderr, "swap") {
+		t.Errorf("no swap-file warning in %q", stderr)
+	}
+	if v, _ := store.GetSecretValue("a"); v != "line1\nline2" {
+		t.Errorf("value = %q", v)
+	}
+	m := metaOf(t, "a")
+	if m.Notes != "new note" || m.Category != "Old" || !reflect.DeepEqual(m.Tags, []string{"x"}) {
+		t.Errorf("meta = %+v", m)
+	}
+	raw, _ := os.ReadFile(log)
+	lines := strings.Fields(string(raw))
+	if len(lines) != 4 || lines[1] != "-rw-------" || lines[3] != "-rw-------" {
+		t.Fatalf("editor log = %q; want two private files", raw)
+	}
+	for _, p := range []string{lines[0], lines[2]} {
+		if _, err := os.Stat(filepath.Dir(p)); err == nil {
+			t.Errorf("temp directory of %s survived", p)
+		}
+	}
+}
+
+func TestEditVisualWinsAndNoChangeWritesNothing(t *testing.T) {
+	seedEditable(t)
+	script, _ := fakeEditor(t, `:`, `:`)
+	before, _ := os.ReadFile(vaultFilePath(t))
+	env := map[string]string{"VISUAL": script, "EDITOR": "/nonexistent/editor"}
+	code, _, stderr := harness{env: env}.run(t, "edit", "a")
+	if code != 0 || !strings.Contains(stderr, "No change") {
+		t.Fatalf("exit %d, stderr %q", code, stderr)
+	}
+	after, _ := os.ReadFile(vaultFilePath(t))
+	if string(before) != string(after) {
+		t.Error("vault.json changed although the editor changed nothing")
+	}
+}
+
+func TestEditEditorFailureEmptyValueAndNoEditor(t *testing.T) {
+	seedEditable(t)
+	failing, log := fakeEditor(t, `exit 3`, `:`)
+	empty, _ := fakeEditor(t, `: > "$1"`, `:`)
+	badNotes, _ := fakeEditor(t, `:`, `printf 'a\nb\n' > "$1"`)
+	cases := []struct {
+		env  map[string]string
+		code int
+	}{
+		{map[string]string{"EDITOR": failing}, 3},
+		{map[string]string{"EDITOR": empty}, 1},
+		{map[string]string{"EDITOR": badNotes}, 2},
+		{map[string]string{}, 1},
+	}
+	for _, c := range cases {
+		if code, _, _ := (harness{env: c.env}).run(t, "edit", "a"); code != c.code {
+			t.Errorf("env %v: exit %d, want %d", c.env, code, c.code)
+		}
+	}
+	if v, _ := store.GetSecretValue("a"); v != "v1" {
+		t.Errorf("value = %q, want v1", v)
+	}
+	if m := metaOf(t, "a"); m.Notes != "keep me" {
+		t.Errorf("notes = %q, want unchanged", m.Notes)
+	}
+	raw, _ := os.ReadFile(log)
+	if p := strings.Fields(string(raw)); len(p) > 0 {
+		if _, err := os.Stat(filepath.Dir(p[0])); err == nil {
+			t.Error("temp directory survived a failing editor")
+		}
+	}
 }
