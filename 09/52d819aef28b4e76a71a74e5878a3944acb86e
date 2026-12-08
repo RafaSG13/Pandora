@@ -1,0 +1,33 @@
+docs/reference/cli-flags.md
+  h_e81853c41416fb 174,209-210
+  h_e81853c41416fb 25,175-176,195-208
+CHANGELOG.md
+  h_e81853c41416fb 8
+docs/STABILITY.md
+  h_e81853c41416fb 29-30,78
+docs/guides/scripting-and-ci.md
+  h_e81853c41416fb 65-66
+docs/reference/cli.md
+  h_e81853c41416fb 16,18,40
+internal/cli/inject.go
+  h_e81853c41416fb 1-178
+internal/cli/inject_test.go
+  h_e81853c41416fb 1-134
+internal/cli/registry.go
+  h_e81853c41416fb 158,171-179
+internal/cli/run.go
+  h_e81853c41416fb 24,38-39,43-44,55-80,86,94-100,105-107
+internal/cli/testdata/surface.txt
+  h_e81853c41416fb 66,73-78
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "0952d819aef28b4e76a71a74e5878a3944acb86e",
+  "prompts": {},
+  "humans": {
+    "h_e81853c41416fb": {
+      "author": "RafaSG13 <rafasrrg13@gmail.com>"
+    }
+  }
+}
