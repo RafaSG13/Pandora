@@ -155,6 +155,7 @@ func commands() []command {
 			name: "run", summary: "Run a command with secrets injected as environment variables",
 			flags: []flagSpec{
 				{names: []string{"s", "secret"}, help: "secret to inject, TITLE or TITLE=ENV_NAME", arg: title, repeat: true},
+				{names: []string{"env-file"}, help: "dotenv file whose values may hold pandora://TITLE references", arg: argSpec{kind: argFile}, repeat: true},
 			},
 			args: argSpec{kind: argCommand},
 			run:  (*app).cmdRun,
@@ -166,6 +167,15 @@ func commands() []command {
 				{names: []string{"force"}, help: "print even when stdout is a terminal"},
 			},
 			run: (*app).cmdEnv,
+		},
+		{
+			name: "inject", summary: "Replace pandora://TITLE references in a template by the secret values",
+			flags: []flagSpec{
+				{names: []string{"i", "input"}, help: "template to read (default: stdin)", arg: argSpec{kind: argFile}},
+				{names: []string{"o", "output"}, help: "write to FILE (mode 0600) instead of stdout", arg: argSpec{kind: argFile}},
+				{names: []string{"force"}, help: "overwrite an existing output file, or print to a terminal"},
+			},
+			run: (*app).cmdInject,
 		},
 		{
 			name: "export", summary: "Export metadata, or encrypted metadata and values",

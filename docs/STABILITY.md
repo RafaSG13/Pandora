@@ -26,7 +26,8 @@ One row per command, in `pandora help` order. Flags may come before or after the
 | `edit` | `--title`, `-c`/`--category`, `-u`/`--username`, `-t`/`--tag`, `--notes`, `--expires`, `--value-stdin` | `TITLE` |
 | `tag` | none | `add TITLE TAG...`, `rm TITLE TAG...` |
 | `rm` | `-y`/`--yes` | `TITLE` |
-| `run` | `-s`/`--secret` | `… -- CMD [ARGS...]` |
+| `run` | `-s`/`--secret`, `--env-file` | `… -- CMD [ARGS...]` |
+| `inject` | `-i`/`--input`, `-o`/`--output`, `--force` | none |
 | `env` | `-s`/`--secret`, `--force` | none |
 | `export` | `--values`, `-o`/`--output`, `--force`, `--to`, `-s`/`--secret` | none |
 | `import` | `--format`, `--values`, `--overwrite`, `--dry-run`, `-c`/`--category` | `FILE` (`-` = stdin) |
@@ -74,7 +75,7 @@ Every `--json` output is an indented array, `[]` when empty, and every key is al
 | `list` | `{title, category, username, created, expires, tags}`: `tags` is an array; dates are `YYYY-MM-DD` or `""`. |
 | `expiring` | `{title, category, expires, days, status}`: `status` is `expired` or `expiring`. |
 | `history` | `{version, replaced}` |
-| `log` | `{time, action, title}`: `time` is RFC 3339 UTC; `title` is `""` for actions on the whole vault. `action` is an open set, currently `add`, `edit`, `rm`, `get`, `copy`, `reveal`, `restore`, `run`, `env`, `export`, `import`, `merge`. |
+| `log` | `{time, action, title}`: `time` is RFC 3339 UTC; `title` is `""` for actions on the whole vault. `action` is an open set, currently `add`, `edit`, `rm`, `get`, `copy`, `reveal`, `restore`, `run`, `env`, `inject`, `export`, `import`, `merge`. |
 | `peer list` | `{name, fingerprint}` |
 
 ### Persisted and exchange formats
