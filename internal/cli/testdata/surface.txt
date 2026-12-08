@@ -63,10 +63,17 @@ command rm
 command run
  args=command
   flag -s --secret title repeat
+  flag --env-file file repeat
 
 command env
  args=none
   flag -s --secret title repeat
+  flag --force none
+
+command inject
+ args=none
+  flag -i --input file
+  flag -o --output file
   flag --force none
 
 command export

@@ -22,6 +22,7 @@ Commands:
   rm          Delete a secret
   run         Run a command with secrets injected as environment variables
   env         Print secrets as KEY=value dotenv lines
+  inject      Replace pandora://TITLE references in a template by the secret values
   export      Export metadata, or encrypted metadata and values
   import      Import a Pandora export, a dotenv file or a Bitwarden JSON export
   merge       Merge sync conflict copies or other vault files into the vault
@@ -170,7 +171,9 @@ Usage: pandora rm <title> [-y]
 ## `pandora run`
 
 ```text
-Usage: pandora run -s TITLE[=ENV_NAME] [-s ...] -- command [args...]
+Usage: pandora run [-s TITLE[=ENV_NAME] ...] [--env-file FILE ...] -- command [args...]
+  -env-file FILE
+    	dotenv FILE whose values may hold pandora://TITLE references (repeatable)
   -s TITLE[=ENV_NAME]
     	secret to inject, TITLE[=ENV_NAME]; ENV_NAME defaults to the title upper-cased with other characters as _ (repeatable)
   -secret value
@@ -187,6 +190,22 @@ Usage: pandora env -s TITLE[=ENV_NAME] [-s ...] [--force]
     	secret to print, TITLE[=ENV_NAME]; ENV_NAME defaults to the title upper-cased with other characters as _ (repeatable)
   -secret value
     	same as -s
+```
+
+## `pandora inject`
+
+```text
+Usage: pandora inject [-i TEMPLATE] [-o FILE] [--force]
+  -force
+    	overwrite an existing output file, or print to a terminal
+  -i string
+    	template to read (default or -: stdin)
+  -input string
+    	same as -i
+  -o FILE
+    	write to FILE (mode 0600) instead of stdout
+  -output string
+    	same as -o
 ```
 
 ## `pandora export`

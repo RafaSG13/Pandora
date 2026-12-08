@@ -21,7 +21,7 @@ func (s *repeatFlag) Set(v string) error { *s = append(*s, v); return nil }
 type injection struct{ title, env string }
 
 func (a *app) cmdRun(args []string) error {
-	const usage = "run -s TITLE[=ENV_NAME] [-s ...] -- command [args...]"
+	const usage = "run [-s TITLE[=ENV_NAME] ...] [--env-file FILE ...] -- command [args...]"
 	// Everything after the first "--" is the child command, never flags.
 	var command []string
 	for i, arg := range args {
@@ -35,11 +35,13 @@ func (a *app) cmdRun(args []string) error {
 	var specs repeatFlag
 	fs.Var(&specs, "s", "secret to inject, `TITLE[=ENV_NAME]`; ENV_NAME defaults to the title upper-cased with other characters as _ (repeatable)")
 	fs.Var(&specs, "secret", "same as -s")
+	var envFiles repeatFlag
+	fs.Var(&envFiles, "env-file", "dotenv `FILE` whose values may hold pandora://TITLE references (repeatable)")
 	if _, err := a.parse("run", usage, fs, args, 0, 0); err != nil {
 		return err
 	}
-	if len(specs) == 0 {
-		return usageErrorf("run: at least one -s is required\nusage: pandora %s", usage)
+	if len(specs) == 0 && len(envFiles) == 0 {
+		return usageErrorf("run: at least one -s or --env-file is required\nusage: pandora %s", usage)
 	}
 	if len(command) == 0 {
 		return usageErrorf("run: missing command after --\nusage: pandora %s", usage)
@@ -50,12 +52,38 @@ func (a *app) cmdRun(args []string) error {
 		return err
 	}
 
+	entries, err := readEnvFiles(envFiles)
+	if err != nil {
+		return err
+	}
+	named := map[string]bool{}
+	for _, inj := range injections {
+		named[inj.env] = true
+	}
+	var refs []string
+	seenRef := map[string]bool{}
+	for _, e := range entries {
+		if named[e.name] {
+			return usageErrorf("run: %s is set by both -s and an --env-file", e.name)
+		}
+		titles, err := refTitles(e.value)
+		if err != nil {
+			return usageErrorf("run: %s: %v", e.name, err)
+		}
+		for _, t := range titles {
+			if !seenRef[t] {
+				seenRef[t] = true
+				refs = append(refs, t)
+			}
+		}
+	}
+
 	if err := a.unlock(); err != nil {
 		return err
 	}
 
 	// Resolve every secret before starting anything.
-	env := make([]string, 0, len(injections))
+	env := make([]string, 0, len(injections)+len(entries))
 	for _, inj := range injections {
 		v, err := secretValue(inj.title)
 		if err != nil {
@@ -63,9 +91,19 @@ func (a *app) cmdRun(args []string) error {
 		}
 		env = append(env, inj.env+"="+v)
 	}
+	values, err := resolveRefs(refs)
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		env = append(env, e.name+"="+substituteRefs(e.value, values))
+	}
 
 	for _, inj := range injections {
 		a.audit("run", inj.title)
+	}
+	for _, title := range refs {
+		a.audit("run", title)
 	}
 	cmd := exec.Command(command[0], command[1:]...)
 	cmd.Env = append(childBase(a.environ()), env...)

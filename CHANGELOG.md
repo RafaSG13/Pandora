@@ -5,6 +5,7 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 ## [Unreleased]
 
 ### Added
+- `pandora inject [-i TEMPLATE] [-o FILE]` replaces `pandora://TITLE` references in a template by the secret values (output files are `0600`, never overwritten without `--force`, nothing is written if a title is unknown), and `pandora run --env-file FILE` reads `NAME=pandora://TITLE` lines from a dotenv file. Both record one audit entry per secret.
 - `pandora edit TITLE` changes a secret from scripts: `--title`, `-c`, `-u`, `--tag` (replaces the tags), `--notes`, `--expires` and `--value-stdin`. Only the flags you give change anything (`""` clears a field); history, the creation date and the record are kept, and nothing is written when nothing changes. `pandora tag add|rm TITLE TAG...` adds or removes tags.
 - `pandora backup [-o DIR]`: copies the encrypted vault to a timestamped file in the `backups` folder of the config directory and keeps the newest `backups_keep` (default 10). `-o DIR` writes there instead and never deletes. An identical copy of the newest backup is not repeated.
 - `backups_keep` and `backups_auto` settings. With `backups_auto` (on by default) Pandora also backs up before an `import` that replaces secrets and before a `merge` that changes the vault.

@@ -62,6 +62,8 @@ Empty values, values over 32 KB, duplicate titles, invalid dates and invalid tag
 
 `pandora env -s a=VAR_A -s b=VAR_B > .env` writes dotenv lines. It refuses when stdout is a terminal unless `--force`. Delete the file when you are done; it holds plain text.
 
+**Templates.** Put `pandora://TITLE` where a value goes (`password: pandora://db-password`) and run `pandora inject -i config.tmpl -o config.yml`; the file is created with mode `0600`. For environment variables, `pandora run --env-file .env.tmpl -- ./app` reads lines such as `DB_PASSWORD=pandora://db-password`, so the template can be committed and no value is written to disk. Titles with spaces are written `pandora://My%20Key`.
+
 ## Shell completion
 
 `pandora completion bash|zsh|fish|powershell` prints a completion script. Titles and categories are offered only when `PANDORA_MASTER_PASSWORD` is exported, because they are encrypted. See the [command-line guide](../reference/cli.md#shell-completion).
