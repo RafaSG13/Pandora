@@ -152,3 +152,20 @@ func FuzzParseOnePUX(f *testing.F) {
 		checkBatch(t, batch.secrets)
 	})
 }
+
+func FuzzParseChromeCSV(f *testing.F) {
+	f.Add([]byte(chromeFixture))
+	f.Add([]byte("name,url,username,password\na,b,c,d\na,b,c,e\n"))
+	f.Add([]byte("name,url,username,password\na,\"unclosed\n"))
+	f.Fuzz(func(t *testing.T, data []byte) {
+		before := allocated()
+		batch, err := parseChromeCSV(data, importOptions{})
+		if used := allocated() - before; used > allocBudget(len(data)) {
+			t.Fatalf("parsing %d bytes allocated %d", len(data), used)
+		}
+		if err != nil {
+			return
+		}
+		checkBatch(t, batch.secrets)
+	})
+}
