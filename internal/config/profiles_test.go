@@ -9,6 +9,7 @@ import (
 )
 
 func TestProfilesAreReadAndExpanded(t *testing.T) {
+	isolate(t)
 	abs := filepath.Join(t.TempDir(), "w.json")
 	writeFile(t, `{"profiles": {"work": `+quote(abs)+`, "home": "~/h.json"}}`)
 	s, warns := Load(func(string) string { return "" })
