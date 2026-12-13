@@ -44,7 +44,7 @@ jobs:
           for t in FuzzParseVault FuzzMerge FuzzOpenShare; do
             go test -run '^$' -fuzz "^$t\$" -fuzztime 30s -fuzzminimizetime 5s ./internal/store
           done
-          for t in FuzzParseExport FuzzParseDotenv FuzzParseBitwardenJSON; do
+          for t in FuzzParseExport FuzzParseDotenv FuzzParseBitwardenJSON FuzzParseOnePasswordCSV; do
             go test -run '^$' -fuzz "^$t\$" -fuzztime 30s -fuzzminimizetime 5s ./internal/cli
           done
 

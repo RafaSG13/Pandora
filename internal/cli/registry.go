@@ -197,7 +197,7 @@ func commands() []command {
 			run: (*app).cmdExport,
 		},
 		{
-			name: "import", summary: "Import a Pandora export, a dotenv file or a Bitwarden JSON export",
+			name: "import", summary: "Import a Pandora export, a dotenv file or another password manager's export",
 			flags: []flagSpec{
 				{names: []string{"format"}, help: "format of FILE (default pandora)", arg: argSpec{kind: argChoice, choices: importFormats}},
 				{names: []string{"values"}, help: "restore the values in an encrypted Pandora export or a share made with --to"},
