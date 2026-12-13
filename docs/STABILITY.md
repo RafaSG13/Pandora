@@ -84,7 +84,7 @@ Every `--json` output is an indented array, `[]` when empty, and every key is al
 - The export document `{format: "pandora-export", version: 1, exported, values_included, secrets: [{title, category, username?, created, updated?, expires?, notes?, tags?, value?}]}`, where `?` means the key may be absent. It is plain JSON, or age-encrypted with a scrypt passphrase when written with `--values`.
 - `vault.json` version 3: see [Vault format](security/vault-format.md). New fields are optional.
 - `pandora-share` version 1 and the `pandora-share-1:` share key: see [Sharing](security/sharing.md).
-- The `import --format` values `pandora`, `dotenv`, `bitwarden-json`, `1password-csv`, `1password-1pux` and `chrome-csv`.
+- The `import --format` values `pandora`, `dotenv`, `bitwarden-json`, `1password-csv`, `1password-1pux`, `chrome-csv` and `keepass-xml`.
 - The git merge driver command `pandora merge --base %O --into %A %B`.
 - `vault_path` in `config.json` and `PANDORA_VAULT`, and `profiles` with `--vault`.
 

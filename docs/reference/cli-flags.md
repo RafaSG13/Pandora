@@ -249,7 +249,7 @@ Usage: pandora import FILE [--format FORMAT] [--values] [--overwrite] [--dry-run
   -dry-run
     	list what would be imported, replaced and skipped, and change nothing
   -format string
-    	format of FILE: pandora, dotenv, bitwarden-json, 1password-csv, 1password-1pux, chrome-csv (default "pandora")
+    	format of FILE: pandora, dotenv, bitwarden-json, 1password-csv, 1password-1pux, chrome-csv, keepass-xml (default "pandora")
   -overwrite
     	replace secrets that already exist instead of skipping them
   -values
