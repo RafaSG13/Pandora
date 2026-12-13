@@ -132,3 +132,23 @@ func FuzzParseOnePasswordCSV(f *testing.F) {
 		checkBatch(t, batch.secrets)
 	})
 }
+
+func FuzzParseOnePUX(f *testing.F) {
+	f.Add(onePUXZip(f, onePUXFixture))
+	f.Add(onePUXZip(f, `{"accounts":[]}`))
+	f.Add(onePUXZip(f, `{"accounts":null}`))
+	f.Add([]byte("PK\x03\x04"))
+	f.Fuzz(func(t *testing.T, data []byte) {
+		before := allocated()
+		batch, err := parseOnePUX(data, importOptions{})
+		// A small ZIP can legitimately expand up to the 64 MiB limit, and
+		// decoding that JSON may need several times that in memory.
+		if used := allocated() - before; used > allocBudget(len(data))+4*onePUXMaxData {
+			t.Fatalf("parsing %d bytes allocated %d", len(data), used)
+		}
+		if err != nil {
+			return
+		}
+		checkBatch(t, batch.secrets)
+	})
+}
