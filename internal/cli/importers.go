@@ -17,7 +17,7 @@ import (
 const formatPandora = "pandora"
 
 // importFormats lists the values accepted by `import --format`.
-var importFormats = []string{formatPandora, "dotenv", "bitwarden-json", "1password-csv", "1password-1pux", "chrome-csv"}
+var importFormats = []string{formatPandora, "dotenv", "bitwarden-json", "1password-csv", "1password-1pux", "chrome-csv", "keepass-xml"}
 
 // importOptions are the `import` flags a parser may use.
 type importOptions struct {
@@ -41,6 +41,7 @@ var externalParsers = map[string]func(data []byte, opts importOptions) (*importB
 	"1password-csv":  parseOnePasswordCSV,
 	"1password-1pux": parseOnePUX,
 	"chrome-csv":     parseChromeCSV,
+	"keepass-xml":    parseKeePassXML,
 }
 
 // skip records an entry that cannot be imported. Reasons never contain

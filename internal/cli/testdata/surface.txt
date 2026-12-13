@@ -2,7 +2,7 @@ exit ok=0 runtime=1 usage=2 expiring=3
 env PANDORA_MASTER_PASSWORD PANDORA_PASSPHRASE
 config keys lock_minutes ascii clipboard_seconds reveal_seconds expiry_warn_days gen_length gen_charset sort compact history_depth audit_log backups_keep backups_auto vault_path profiles background keys
 config key actions copy copy_username reveal view new edit delete reload sort tag filters compact history profile clear_clipboard lock help quit
-import formats pandora dotenv bitwarden-json 1password-csv 1password-1pux chrome-csv
+import formats pandora dotenv bitwarden-json 1password-csv 1password-1pux chrome-csv keepass-xml
 export format pandora-export 1
 
 command list
@@ -90,7 +90,7 @@ command export
 
 command import
  args=file
-  flag --format choice(pandora|dotenv|bitwarden-json|1password-csv|1password-1pux|chrome-csv)
+  flag --format choice(pandora|dotenv|bitwarden-json|1password-csv|1password-1pux|chrome-csv|keepass-xml)
   flag --values none
   flag --overwrite none
   flag --dry-run none

@@ -169,3 +169,20 @@ func FuzzParseChromeCSV(f *testing.F) {
 		checkBatch(t, batch.secrets)
 	})
 }
+
+func FuzzParseKeePassXML(f *testing.F) {
+	f.Add([]byte(keepassFixture))
+	f.Add([]byte(`<KeePassFile><Root><Group><Entry><String><Key>Password</Key><Value Protected="True">x</Value></String></Entry></Group></Root></KeePassFile>`))
+	f.Add([]byte(`<KeePassFile><Root>`))
+	f.Fuzz(func(t *testing.T, data []byte) {
+		before := allocated()
+		batch, err := parseKeePassXML(data, importOptions{})
+		if used := allocated() - before; used > allocBudget(len(data)) {
+			t.Fatalf("parsing %d bytes allocated %d", len(data), used)
+		}
+		if err != nil {
+			return
+		}
+		checkBatch(t, batch.secrets)
+	})
+}
