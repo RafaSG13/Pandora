@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -130,6 +131,50 @@ func parseOnePasswordCSV(data []byte, _ importOptions) (*importBatch, error) {
 				Username: oneLine(t.get(row, "username")),
 				Notes:    loginNotes(t.get(row, "notes"), t.get(row, "url")),
 				Tags:     tags,
+			},
+			Value: &password,
+		}, today, used)
+	}
+	return batch, nil
+}
+
+// parseChromeCSV reads a Chrome (or Edge) password CSV export. A login
+// becomes a secret whose value is its password; the user name, note and URL
+// are kept. A login without a name is titled with the host of its URL.
+func parseChromeCSV(data []byte, _ importOptions) (*importBatch, error) {
+	const kind = "Chrome password CSV"
+	t, err := readCSV(data, kind, []string{"name", "url", "username", "password"}, []string{"note"})
+	if err != nil {
+		return nil, err
+	}
+	today := time.Now().Format(store.DateLayout)
+	batch := &importBatch{}
+	for _, name := range t.unknown {
+		batch.notes = append(batch.notes, fmt.Sprintf("column %q not imported", name))
+	}
+	used := map[string]bool{}
+	for i, row := range t.rows {
+		rawURL := t.get(row, "url")
+		title := strings.TrimSpace(t.get(row, "name"))
+		if title == "" {
+			if u, err := url.Parse(strings.TrimSpace(rawURL)); err == nil {
+				title = u.Hostname()
+			}
+		}
+		label := fmt.Sprintf("%q", title)
+		if title == "" {
+			label = fmt.Sprintf("line %d", t.line[i])
+		}
+		password := t.get(row, "password")
+		if password == "" {
+			batch.skip(label, errors.New("login without a password"))
+			continue
+		}
+		batch.addUnique(label, exportSecret{
+			SecretMeta: store.SecretMeta{
+				Title:    title,
+				Username: oneLine(t.get(row, "username")),
+				Notes:    loginNotes(t.get(row, "note"), rawURL),
 			},
 			Value: &password,
 		}, today, used)

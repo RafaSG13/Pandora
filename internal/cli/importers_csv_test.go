@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -159,4 +160,112 @@ func TestImportOnePasswordCSVEndToEnd(t *testing.T) {
 		t.Errorf("existing secret changed: %q", v)
 	}
 	assertNoPlaintextUnder(t, "p@ss\nword", "manyvalue", "mine")
+}
+
+// A synthetic export that follows Chrome's CSV header; no real data.
+const chromeFixture = "name,url,username,password,note,extra\r\n" +
+	"My Site,https://site.example.test/login,me,\"chrome\nvalue\",\"a note\nhere\",x\r\n" +
+	",https://news.example.test/path,reader,newsvalue,,\r\n" +
+	"github.com,https://github.com/login,one,ghone,,\r\n" +
+	"github.com,https://github.com/login,two,ghtwo,,\r\n" +
+	"No password,https://x.example.test,u,,,\r\n"
+
+func TestParseChromeCSVMapping(t *testing.T) {
+	batch, err := parseChromeCSV([]byte(chromeFixture), importOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	type row struct{ title, username, notes, value string }
+	var got []row
+	for _, s := range batch.secrets {
+		if s.Category != "" || len(s.Tags) != 0 || s.Updated != "" || s.Expires != "" {
+			t.Errorf("%q has category, tags or dates: %+v", s.Title, s.SecretMeta)
+		}
+		got = append(got, row{s.Title, s.Username, s.Notes, *s.Value})
+	}
+	want := []row{
+		{"My Site", "me", "a note here | url: https://site.example.test/login", "chrome\nvalue"},
+		{"news.example.test", "reader", "url: https://news.example.test/path", "newsvalue"},
+		{"github.com", "one", "url: https://github.com/login", "ghone"},
+		{"github.com (2)", "two", "url: https://github.com/login", "ghtwo"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q\nwant %q", got, want)
+	}
+	if len(batch.skipped) != 1 || !strings.HasPrefix(batch.skipped[0], `"No password": `) {
+		t.Errorf("skipped = %q", batch.skipped)
+	}
+	var notes []string
+	notes = append(notes, batch.notes...)
+	for _, p := range []string{`column "extra" not imported`, `"github.com": duplicate name, imported as "github.com (2)"`} {
+		if !slices.Contains(notes, p) {
+			t.Errorf("notes lack %q: %q", p, notes)
+		}
+	}
+	for _, line := range append(notes, batch.skipped...) {
+		for _, v := range []string{"chrome", "newsvalue", "ghone", "ghtwo"} {
+			if strings.Contains(line, v) {
+				t.Errorf("%q leaks a value", line)
+			}
+		}
+	}
+}
+
+func TestParseChromeCSVWithoutNoteColumn(t *testing.T) {
+	batch, err := parseChromeCSV([]byte("Name,URL,Username,Password\na,https://a.example.test,u,p\n,,u,q\n"), importOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(batch.secrets) != 1 || batch.secrets[0].Notes != "url: https://a.example.test" {
+		t.Errorf("secrets = %+v", batch.secrets)
+	}
+	if len(batch.skipped) != 1 || !strings.HasPrefix(batch.skipped[0], "line 3: ") || !strings.Contains(batch.skipped[0], "empty title") {
+		t.Errorf("skipped = %q", batch.skipped)
+	}
+}
+
+func TestParseChromeCSVRejectsWrongFiles(t *testing.T) {
+	for _, src := range []string{"name,username,password\na,b,c\n", "", "name,url,username,password\na,\"x\n"} {
+		if _, err := parseChromeCSV([]byte(src), importOptions{}); err == nil {
+			t.Errorf("%q: no error", src)
+		}
+	}
+	_, err := parseChromeCSV([]byte("name,username,password\na,b,c\n"), importOptions{})
+	if err == nil || !strings.Contains(err.Error(), `missing column "url"`) {
+		t.Errorf("err = %v", err)
+	}
+}
+
+func TestImportChromeCSVEndToEnd(t *testing.T) {
+	isolate(t)
+	if err := store.SaveSecret(store.SecretMeta{Title: "My Site", Created: "2026-01-01"}, "mine"); err != nil {
+		t.Fatal(err)
+	}
+	before, _ := store.LoadMetadata()
+	file := tempFile(t, chromeFixture)
+
+	code, stdout, stderr := harness{}.run(t, "import", file, "--format", "chrome-csv", "--dry-run")
+	if code != 0 || !strings.Contains(stdout, "Dry run, nothing written") {
+		t.Fatalf("dry run: exit %d, stdout %q, stderr %q", code, stdout, stderr)
+	}
+	if after, _ := store.LoadMetadata(); !reflect.DeepEqual(before, after) {
+		t.Errorf("dry run changed the vault: %v", after)
+	}
+
+	code, stdout, stderr = harness{}.run(t, "import", file, "--format", "chrome-csv")
+	if code != 0 || !strings.Contains(stdout, "Imported 3, replaced 0, skipped 1") {
+		t.Fatalf("exit %d, stdout %q, stderr %q", code, stdout, stderr)
+	}
+	for _, want := range []string{"Not imported (1)", `column "extra" not imported`, "plain text"} {
+		if !strings.Contains(stderr, want) {
+			t.Errorf("stderr lacks %q:\n%s", want, stderr)
+		}
+	}
+	if v, _ := store.GetSecretValue("github.com (2)"); v != "ghtwo" {
+		t.Errorf("github.com (2) = %q", v)
+	}
+	if v, _ := store.GetSecretValue("My Site"); v != "mine" {
+		t.Errorf("existing secret changed: %q", v)
+	}
+	assertNoPlaintextUnder(t, "chrome\nvalue", "newsvalue", "ghone", "mine")
 }
