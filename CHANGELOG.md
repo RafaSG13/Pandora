@@ -5,6 +5,7 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 ## [Unreleased]
 
 ### Added
+- `pandora import --format 1password-1pux FILE` imports a 1Password 1PUX export (read in memory, never unpacked): logins, passwords and secure notes keep their vault as category, tags, archived state and dates; TOTP seeds, custom fields, attachments and old passwords are not imported (listed as notes). Items with the same title get ` (2)`, ` (3)`.
 - `pandora import --format 1password-csv FILE` imports a 1Password 8 CSV export: the password is the value, the user name, notes and URL are kept, tags are normalized, archived items get the tag `archived`, and TOTP seeds are not imported (listed with the other skipped data). Items with the same title get ` (2)`, ` (3)`.
 - Vault profiles: a `profiles` map in `config.json` (name to vault file), a global `pandora --vault NAME|FILE` that picks the vault for one run (over `PANDORA_VAULT` and `vault_path`), `pandora profile list`, and a `P` key in the interface that locks the vault and switches to another profile (the footer shows the one in use). Each profile keeps its own backup, lock, audit log and backups folder under `profiles/NAME` in the config folder.
 - `pandora edit TITLE` without flags opens the value and then the notes in `$VISUAL` or `$EDITOR`, through a `0600` file in a private directory that is overwritten and removed afterwards. It warns that editors may keep swap or backup files, and refuses when no editor is set.
