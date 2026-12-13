@@ -324,7 +324,6 @@ Usage: pandora gen [--length N] [--charset alnum|symbols|hex] [--count N]
     	how many secrets to print, 1 to 100 (default 1)
   -length int
     	length of each secret, 8 to 128 (default 24)
-pandora: warning: config.json: profiles: profile name "a/b": use letters, digits, . _ - (up to 32, starting with a letter or digit)
 ```
 
 ## `pandora config`
