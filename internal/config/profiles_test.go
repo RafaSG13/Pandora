@@ -24,6 +24,7 @@ func TestProfilesAreReadAndExpanded(t *testing.T) {
 }
 
 func TestProfilesAreRejectedAsAWhole(t *testing.T) {
+	isolate(t)
 	good := quote(filepath.Join(t.TempDir(), "w.json"))
 	for name, file := range map[string]string{
 		"bad name":      `{"a/b": ` + good + `, "ok": ` + good + `}`,
