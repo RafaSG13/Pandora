@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -16,7 +17,7 @@ import (
 const formatPandora = "pandora"
 
 // importFormats lists the values accepted by `import --format`.
-var importFormats = []string{formatPandora, "dotenv", "bitwarden-json"}
+var importFormats = []string{formatPandora, "dotenv", "bitwarden-json", "1password-csv"}
 
 // importOptions are the `import` flags a parser may use.
 type importOptions struct {
@@ -37,6 +38,7 @@ type importBatch struct {
 var externalParsers = map[string]func(data []byte, opts importOptions) (*importBatch, error){
 	"dotenv":         parseDotenv,
 	"bitwarden-json": parseBitwardenJSON,
+	"1password-csv":  parseOnePasswordCSV,
 }
 
 // skip records an entry that cannot be imported. Reasons never contain
@@ -53,6 +55,75 @@ func (b *importBatch) add(s exportSecret, today string) bool {
 	}
 	b.secrets = append(b.secrets, s)
 	return true
+}
+
+// archivedTag marks items that the source tool had archived.
+const archivedTag = "archived"
+
+// addUnique normalises s and appends it, or records why it cannot be
+// imported. A title already in used gets a " (2)", " (3)" suffix and a note.
+func (b *importBatch) addUnique(label string, s exportSecret, today string, used map[string]bool) {
+	if err := normalizeSecret(&s, today); err != nil {
+		b.skip(label, err)
+		return
+	}
+	unique := s.Title
+	for k := 2; used[unique]; k++ {
+		unique = fmt.Sprintf("%s (%d)", s.Title, k)
+	}
+	if unique != s.Title {
+		b.notes = append(b.notes, fmt.Sprintf("%s: duplicate name, imported as %q", label, unique))
+		s.Title = unique
+	}
+	used[unique] = true
+	b.secrets = append(b.secrets, s)
+}
+
+// loginNotes joins the one-line notes and the URL into Pandora's notes.
+func loginNotes(notes, url string) string {
+	var parts []string
+	if n := oneLine(notes); n != "" {
+		parts = append(parts, n)
+	}
+	if u := oneLine(url); u != "" {
+		parts = append(parts, "url: "+u)
+	}
+	return strings.Join(parts, " | ")
+}
+
+// dropped notes what of an item was not imported.
+func (b *importBatch) dropped(label string, what ...string) {
+	if len(what) > 0 {
+		b.notes = append(b.notes, label+": not imported: "+strings.Join(what, ", "))
+	}
+}
+
+// importTags turns tags of another tool into valid Pandora tags. Unusable
+// ones are dropped with a note instead of skipping the whole item.
+func (b *importBatch) importTags(label string, raw []string) []string {
+	var tags []string
+	bad := 0
+	for _, t := range raw {
+		t = strings.ToLower(strings.Join(strings.Fields(strings.ReplaceAll(oneLine(t), ",", " ")), "-"))
+		if t == "" {
+			continue
+		}
+		if store.ValidateText(t) != nil || utf8.RuneCountInString(t) > store.MaxTagLen {
+			bad++
+			continue
+		}
+		tags = append(tags, t)
+	}
+	slices.Sort(tags)
+	tags = slices.Compact(tags)
+	if len(tags) > store.MaxTags {
+		bad += len(tags) - store.MaxTags
+		tags = tags[:store.MaxTags]
+	}
+	if bad > 0 {
+		b.notes = append(b.notes, fmt.Sprintf("%s: %d tags not imported (invalid or over the limit of %d)", label, bad, store.MaxTags))
+	}
+	return tags
 }
 
 // parseDotenv reads KEY=value lines, the inverse of what `pandora env`
@@ -266,8 +337,7 @@ func parseBitwardenJSON(data []byte, _ importOptions) (*importBatch, error) {
 		}
 
 		var value string
-		var noteParts []string
-		var username string
+		var notes, url, username string
 		switch it.Type {
 		case bwLogin:
 			if it.Login == nil || deref(it.Login.Password) == "" {
@@ -275,13 +345,11 @@ func parseBitwardenJSON(data []byte, _ importOptions) (*importBatch, error) {
 				continue
 			}
 			value = *it.Login.Password
-			if oneLine(deref(it.Notes)) != "" {
-				noteParts = append(noteParts, oneLine(deref(it.Notes)))
-			}
+			notes = deref(it.Notes)
 			username = oneLine(deref(it.Login.Username))
 			for _, uri := range it.Login.URIs {
 				if u := oneLine(deref(uri.URI)); u != "" {
-					noteParts = append(noteParts, "url: "+u)
+					url = u
 					break
 				}
 			}
@@ -316,24 +384,11 @@ func parseBitwardenJSON(data []byte, _ importOptions) (*importBatch, error) {
 				Username: username,
 				Created:  bitwardenDate(it.CreationDate),
 				Updated:  bitwardenDate(it.RevisionDate),
-				Notes:    strings.Join(noteParts, " | "),
+				Notes:    loginNotes(notes, url),
 			},
 			Value: &value,
 		}
-		if err := normalizeSecret(&s, today); err != nil {
-			batch.skip(label, err)
-			continue
-		}
-		unique := title
-		for k := 2; used[unique]; k++ {
-			unique = fmt.Sprintf("%s (%d)", title, k)
-		}
-		if unique != title {
-			batch.notes = append(batch.notes, fmt.Sprintf("%s: duplicate name, imported as %q", label, unique))
-			s.Title = unique
-		}
-		used[unique] = true
-		batch.secrets = append(batch.secrets, s)
+		batch.addUnique(label, s, today, used)
 	}
 	return batch, nil
 }

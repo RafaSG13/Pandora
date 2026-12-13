@@ -26,7 +26,7 @@ Commands:
   env         Print secrets as KEY=value dotenv lines
   inject      Replace pandora://TITLE references in a template by the secret values
   export      Export metadata, or encrypted metadata and values
-  import      Import a Pandora export, a dotenv file or a Bitwarden JSON export
+  import      Import a Pandora export, a dotenv file or another password manager's export
   merge       Merge sync conflict copies or other vault files into the vault
   id          Print this vault's share key (give it to the machines that send you secrets)
   peer        Manage the vaults trusted to share secrets with this one (add, list, rm)
@@ -249,7 +249,7 @@ Usage: pandora import FILE [--format FORMAT] [--values] [--overwrite] [--dry-run
   -dry-run
     	list what would be imported, replaced and skipped, and change nothing
   -format string
-    	format of FILE: pandora, dotenv, bitwarden-json (default "pandora")
+    	format of FILE: pandora, dotenv, bitwarden-json, 1password-csv (default "pandora")
   -overwrite
     	replace secrets that already exist instead of skipping them
   -values
@@ -324,7 +324,6 @@ Usage: pandora gen [--length N] [--charset alnum|symbols|hex] [--count N]
     	how many secrets to print, 1 to 100 (default 1)
   -length int
     	length of each secret, 8 to 128 (default 24)
-pandora: warning: config.json: profiles: profile "rel": must be an absolute path or start with ~/
 ```
 
 ## `pandora config`

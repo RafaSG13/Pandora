@@ -115,3 +115,20 @@ func FuzzParseBitwardenJSON(f *testing.F) {
 		checkBatch(t, batch.secrets)
 	})
 }
+
+func FuzzParseOnePasswordCSV(f *testing.F) {
+	f.Add([]byte(onePasswordFixture))
+	f.Add([]byte("Title,Password\na,b\na,c\n"))
+	f.Add([]byte("Title,Password\na,\"unclosed\n"))
+	f.Fuzz(func(t *testing.T, data []byte) {
+		before := allocated()
+		batch, err := parseOnePasswordCSV(data, importOptions{})
+		if used := allocated() - before; used > allocBudget(len(data)) {
+			t.Fatalf("parsing %d bytes allocated %d", len(data), used)
+		}
+		if err != nil {
+			return
+		}
+		checkBatch(t, batch.secrets)
+	})
+}

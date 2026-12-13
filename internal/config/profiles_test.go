@@ -9,6 +9,7 @@ import (
 )
 
 func TestProfilesAreReadAndExpanded(t *testing.T) {
+	isolate(t)
 	abs := filepath.Join(t.TempDir(), "w.json")
 	writeFile(t, `{"profiles": {"work": `+quote(abs)+`, "home": "~/h.json"}}`)
 	s, warns := Load(func(string) string { return "" })
@@ -24,6 +25,7 @@ func TestProfilesAreReadAndExpanded(t *testing.T) {
 }
 
 func TestProfilesAreRejectedAsAWhole(t *testing.T) {
+	isolate(t)
 	good := quote(filepath.Join(t.TempDir(), "w.json"))
 	for name, file := range map[string]string{
 		"bad name":      `{"a/b": ` + good + `, "ok": ` + good + `}`,
