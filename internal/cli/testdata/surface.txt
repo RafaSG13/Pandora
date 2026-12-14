@@ -80,6 +80,9 @@ command inject
   flag -o --output file
   flag --force none
 
+command askpass
+ args=text
+
 command export
  args=none
   flag --values none

@@ -10,7 +10,6 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/atotto/clipboard"
 	"github.com/charmbracelet/bubbles/list"
 	"github.com/charmbracelet/bubbles/spinner"
 	"github.com/charmbracelet/bubbles/textinput"
@@ -27,12 +26,11 @@ import (
 // (see internal/secretclip). scheduleClipboardClear starts the detached helper
 // that clears a copied secret after its deadline even if the TUI has quit.
 var (
-	writeClipboard       = clipboard.WriteAll
-	readClipboard        = clipboard.ReadAll
+	writeClipboard       = secretclip.WritePlain
+	readClipboard        = secretclip.ReadPlain
 	writeSecretClipboard = secretclip.Write
 
 	scheduleClipboardClear = secretclip.ClearLater
-	onX11                  = secretclip.OnX11
 )
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -396,7 +394,8 @@ func (m *model) copySelected(title string) {
 		m.notify(fmt.Sprintf("✗ Could not read secret: %v", err), true)
 		return
 	}
-	if err := writeSecretClipboard(val); err != nil {
+	exp, err := writeSecretClipboard(val)
+	if err != nil {
 		m.notify(fmt.Sprintf("✗ Could not copy: %v", err), true)
 		return
 	}
@@ -405,8 +404,8 @@ func (m *model) copySelected(title string) {
 	// The helper outlives the TUI; its failure is harmless because the
 	// in-process deadline still clears the clipboard while the TUI runs.
 	_ = scheduleClipboardClear(val, m.cfg.ClipboardTTL)
-	if onX11() {
-		m.notify("✓ Copied. X11: any app can read it", false)
+	if short := exp.Short(); short != "" {
+		m.notify("✓ Copied, "+short, false)
 	} else {
 		m.notify("✓ Copied to clipboard", false)
 	}

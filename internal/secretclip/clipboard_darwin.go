@@ -30,15 +30,18 @@ pb.setStringForType(s, 'public.utf8-plain-text');
 pb.setStringForType('', 'org.nspasteboard.ConcealedType');
 undefined;`
 
-func platformWrite(s string) error { return writeSecret(osascript, s) }
+func platformWrite(s string) (Exposure, error) { return writeSecret(osascript, s) }
+
+func platformReadPlain() (string, error) { return clipboard.ReadAll() }
+func platformWritePlain(s string) error  { return clipboard.WriteAll(s) }
 
 // writeSecret copies s concealed via the osascript binary bin, falling back
 // to a plain write if that fails so copying never stops working.
-func writeSecret(bin, s string) error {
+func writeSecret(bin, s string) (Exposure, error) {
 	if err := writeConcealed(bin, s); err != nil {
-		return clipboard.WriteAll(s)
+		return PlainOther, clipboard.WriteAll(s)
 	}
-	return nil
+	return Concealed, nil
 }
 
 func writeConcealed(bin, s string) error {

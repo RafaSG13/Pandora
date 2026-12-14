@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/RafaSG13/Pandora/internal/secretclip"
 )
 
 func TestClearClipboardHelperPassesTheHashToTheClear(t *testing.T) {
@@ -75,13 +77,18 @@ func TestGetCopySchedulesTheClipboardClear(t *testing.T) {
 	}
 }
 
-func TestGetCopyWarnsOnX11Only(t *testing.T) {
+func TestGetCopyWarnsWhenNotConcealed(t *testing.T) {
 	isolate(t)
 	mustSave(t, "tok", "", "s3cret")
 	copied := func(string) error { return nil }
-	_, _, onX := harness{clip: copied, x11: true}.run(t, "get", "--copy", "tok")
-	_, _, off := harness{clip: copied}.run(t, "get", "--copy", "tok")
-	if !strings.Contains(onX, "X11") || strings.Contains(off, "X11") {
-		t.Errorf("X11 warning: on X11 %q, elsewhere %q", onX, off)
+	for _, exp := range []secretclip.Exposure{secretclip.PlainX11, secretclip.PlainWayland, secretclip.PlainWSL, secretclip.PlainOther} {
+		_, _, stderr := harness{clip: copied, exposure: exp}.run(t, "get", "--copy", "tok")
+		if !strings.Contains(stderr, exp.Warning()) {
+			t.Errorf("exposure %d: stderr %q lacks the warning %q", exp, stderr, exp.Warning())
+		}
+	}
+	_, _, stderr := harness{clip: copied, exposure: secretclip.Concealed}.run(t, "get", "--copy", "tok")
+	if strings.Contains(stderr, "conceal") {
+		t.Errorf("a concealed copy warned: %q", stderr)
 	}
 }

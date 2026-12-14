@@ -36,7 +36,7 @@ Pandora keeps API keys, tokens and passwords out of dotfiles, shell history and 
 
 - **Encrypted and local.** Names, notes and values are encrypted with a master password (Argon2id + XChaCha20-Poly1305) in a single vault file. Single static binary, no network code.
 - **TUI and scriptable CLI.** Browse and edit in the terminal UI, or use `pandora get|add|run|export|import` in scripts. `pandora run -- <cmd>` injects secrets into a command's environment.
-- **Safe by default.** Masked values, clipboard cleared after 15 seconds and hidden from clipboard history on macOS and Windows, idle lock after 5 minutes.
+- **Safe by default.** Masked values, clipboard cleared after 15 seconds and hidden from clipboard history on macOS, Windows and Wayland, idle lock after 5 minutes.
 - **Fast lookup.** Fuzzy filter with `tag:`, `cat:` and `user:` qualifiers, category and tag pickers, expiry warnings.
 - **Share between machines.** Signed, peer-encrypted files with `pandora id`, `pandora peer` and `export --to`.
 
@@ -115,7 +115,8 @@ Check the install with `pandora --version`.
 | -------- | ------------------------------------------- |
 | macOS    | `pbcopy` / `pbpaste` (built in)             |
 | Windows  | built in                                    |
-| Linux    | `xclip`, `xsel` or `wl-clipboard`           |
+| Linux    | `wl-clipboard` (Wayland; needed to conceal), `xclip` or `xsel` (X11) |
+| WSL      | `clip.exe` and `powershell.exe` (built in)  |
 
 No OS keyring or Secret Service is needed.
 
@@ -163,7 +164,7 @@ Every command and flag: [command-line guide](https://rafasg13.github.io/Pandora/
 Pandora reduces accidental exposure; it does not defend against a compromised account.
 
 - A master password is required to see anything. Names, categories, notes, dates and values are encrypted (Argon2id, XChaCha20-Poly1305) in a single vault file; a stolen copy of that file is only as safe as your master password, so pick a strong one.
-- Values are masked until revealed, the clipboard is cleared after 15 seconds and concealed from clipboard history on macOS and Windows, and the screen locks when idle.
+- Values are masked until revealed, the clipboard is cleared after 15 seconds and concealed from clipboard history on macOS, Windows and Wayland (with `wl-clipboard`), and the screen locks when idle.
 - No network connections, no telemetry, no logging of values.
 - **Not covered:** malware running as your user, clipboard managers that ignore the concealed marker, reliable memory wiping. Lose the master password and the vault is gone.
 

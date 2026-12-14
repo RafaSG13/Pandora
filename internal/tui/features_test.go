@@ -13,6 +13,7 @@ import (
 
 	"github.com/RafaSG13/Pandora/internal/config"
 	"github.com/RafaSG13/Pandora/internal/gen"
+	"github.com/RafaSG13/Pandora/internal/secretclip"
 	"github.com/RafaSG13/Pandora/internal/store"
 )
 
@@ -102,7 +103,7 @@ func TestCopyClearNowAndNoEarlyClearAfterSecondCopy(t *testing.T) {
 
 func TestCopyReportsClipboardFailure(t *testing.T) {
 	m := add(newTestModel(t), "a", "X", "val")
-	writeSecretClipboard = func(string) error { return errors.New("no xclip") }
+	writeSecretClipboard = func(string) (secretclip.Exposure, error) { return secretclip.Concealed, errors.New("no xclip") }
 
 	m = press(m, "c")
 	mm := m.(model)
@@ -528,6 +529,9 @@ func TestDetectASCII(t *testing.T) {
 		{"C locale", map[string]string{"LANG": "C"}, true},
 		{"latin1", map[string]string{"LC_CTYPE": "en_US.ISO-8859-1"}, true},
 		{"LC_ALL beats LANG", map[string]string{"LC_ALL": "C", "LANG": "en_US.UTF-8"}, true},
+		{"linux console", map[string]string{"TERM": "linux", "LANG": "en_US.UTF-8"}, true},
+		{"dumb terminal", map[string]string{"TERM": "dumb", "LANG": "en_US.UTF-8"}, true},
+		{"xterm with utf-8", map[string]string{"TERM": "xterm-256color", "LANG": "en_US.UTF-8"}, false},
 		{"explicit flag", map[string]string{"PANDORA_ASCII": "1", "LANG": "en_US.UTF-8"}, true},
 	}
 	for _, c := range cases {

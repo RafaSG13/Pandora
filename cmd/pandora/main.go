@@ -16,6 +16,10 @@ import (
 
 func main() {
 	harden.Process()
+	if cli.IsAskpassProgram(os.Args[0]) {
+		// "--" keeps a prompt that starts with "-" positional.
+		os.Exit(cli.Run(append([]string{"askpass", "--"}, os.Args[1:]...), os.Stdin, os.Stdout, os.Stderr))
+	}
 	vault, rest, err := cli.VaultFlag(os.Args[1:])
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "pandora: %v\n", err)

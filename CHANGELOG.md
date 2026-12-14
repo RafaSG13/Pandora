@@ -5,6 +5,7 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 ## [Unreleased]
 
 ### Added
+- `pandora askpass [PROMPT]` and the program name `pandora-askpass` (a link or copy of the binary; Homebrew installs it): an askpass helper for `SUDO_ASKPASS`, `SSH_ASKPASS` and `GIT_ASKPASS`. It asks for the master password on the terminal, lists the secrets that best match the prompt, offers to remember the choice as an encrypted `askpass:` tag, and prints only the answer on stdout (the secret's username for git's `Username for` prompts). Multi-line values are refused. It handles ssh's host-key and `SSH_ASKPASS_PROMPT=confirm` prompts without opening the vault. See the new guide "Filling password prompts".
 - `pandora import --format 1password-1pux FILE` imports a 1Password 1PUX export (read in memory, never unpacked): logins, passwords and secure notes keep their vault as category, tags, archived state and dates; TOTP seeds, custom fields, attachments and old passwords are not imported (listed as notes). Items with the same title get ` (2)`, ` (3)`.
 - `pandora import --format keepass-xml FILE` imports a KeePass 2 or KeePassXC XML export: the password is the value, the group path is the category, the user name, notes, URL, tags and dates are kept, and the Recycle Bin, TOTP seeds, custom fields, attachments and old versions are not imported (listed). Exports with protected values are rejected.
 - `pandora import --format 1password-csv FILE` imports a 1Password 8 CSV export: the password is the value, the user name, notes and URL are kept, tags are normalized, archived items get the tag `archived`, and TOTP seeds are not imported (listed with the other skipped data). Items with the same title get ` (2)`, ` (3)`.
@@ -19,6 +20,9 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 - When `vault.json.bak` is unusable, `doctor` points at a usable timestamped backup.
 
 ### Changed
+- Copies that are not concealed now say so everywhere: `get --copy` prints a warning that names the cause (X11, Wayland without `wl-copy`, WSL, or a failed marker) and the interface toast reads `Copied, not concealed (X11)` (or `no wl-copy`, `WSL`). Before, only X11 was reported.
+- On WSL, copies go to the Windows clipboard through `clip.exe` (and are cleared and read back through it and `powershell.exe`), instead of through `xclip`.
+- `TERM=linux` and `TERM=dumb` switch the interface to ASCII glyphs; `ascii: false` in `config.json` still forces Unicode.
 - `passwd` and `passwd --rotate-key` delete the timestamped backups (they hold the old password) and, with `backups_auto`, make a first one of the new vault.
 - Saving a secret is about twice as fast on small vaults and no longer reads the vault file twice: the backup `vault.json.bak` is a hard link to the previous file instead of a second copy, and `vault.written` is written without an fsync (losing its last line only makes Pandora treat one of its own writes as synced in).
 - `list` with thousands of secrets no longer takes quadratic time (5000 secrets: 49 ms to 20 ms).

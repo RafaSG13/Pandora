@@ -14,6 +14,7 @@ import (
 	"github.com/muesli/termenv"
 
 	"github.com/RafaSG13/Pandora/internal/config"
+	"github.com/RafaSG13/Pandora/internal/secretclip"
 	"github.com/RafaSG13/Pandora/internal/store"
 	"github.com/RafaSG13/Pandora/internal/version"
 )
@@ -444,7 +445,7 @@ func TestSessionDroppedByTheStoreLocksTheApp(t *testing.T) {
 
 func TestCopyOnX11WarnsInTheToast(t *testing.T) {
 	m := add(newTestModel(t), "a", "X", "val")
-	onX11 = func() bool { return true }
+	writeSecretClipboard = func(s string) (secretclip.Exposure, error) { return secretclip.PlainX11, writeClipboard(s) }
 	m = press(m, "c")
 	if got := m.(model).statusMsg; !strings.Contains(got, "X11") {
 		t.Errorf("toast %q does not mention X11", got)

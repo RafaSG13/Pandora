@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -13,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/RafaSG13/Pandora/internal/secretclip"
 	"github.com/RafaSG13/Pandora/internal/store"
 )
 
@@ -51,16 +54,17 @@ func isolate(t *testing.T) {
 // password comes from PANDORA_MASTER_PASSWORD unless noMaster is set or env
 // already defines it.
 type harness struct {
-	env    map[string]string
-	tty    bool
-	outTTY bool               // stdout is a terminal
-	clip   func(string) error // replaces the clipboard write of get --copy
-	x11    bool               // the session is X11
+	env      map[string]string
+	tty      bool
+	outTTY   bool                // stdout is a terminal
+	clip     func(string) error  // replaces the clipboard write of get --copy
+	exposure secretclip.Exposure // what the clipboard copy reports
 	// clearLater replaces the scheduling of the clipboard-clearing helper (default: no-op).
 	clearLater func(string, time.Duration) error
 	// clearIfHolds replaces the clipboard clear of the helper command (default: fails the test).
 	clearIfHolds func([sha256.Size]byte) (bool, error)
 	hidden       []string // answers returned by successive hidden prompts
+	ttyInput     string   // what the controlling terminal (askpass) delivers; its output lands in stderr
 	stdin        string
 	noMaster     bool
 	now          time.Time // replaces the clock when set
@@ -91,9 +95,9 @@ func (h harness) run(t *testing.T, args ...string) (code int, stdout, stderr str
 	}
 	a.isTTY = func() bool { return h.tty }
 	a.isOutTTY = func() bool { return h.outTTY }
-	a.copySecret = func(string) error { t.Fatal("test touched the real clipboard"); return nil }
+	a.copySecret = func(string) (secretclip.Exposure, error) { t.Fatal("test touched the real clipboard"); return 0, nil }
 	if h.clip != nil {
-		a.copySecret = h.clip
+		a.copySecret = func(s string) (secretclip.Exposure, error) { return h.exposure, h.clip(s) }
 	}
 	a.clearLater = func(string, time.Duration) error { return nil }
 	if h.clearLater != nil {
@@ -106,7 +110,12 @@ func (h harness) run(t *testing.T, args ...string) (code int, stdout, stderr str
 	if h.clearIfHolds != nil {
 		a.clearIfHolds = h.clearIfHolds
 	}
-	a.onX11 = func() bool { return h.x11 }
+	a.openTTY = func() (io.Reader, io.Writer, func() error, error) {
+		if !h.tty {
+			return nil, nil, nil, errors.New("no terminal")
+		}
+		return strings.NewReader(h.ttyInput), &errb, func() error { return nil }, nil
+	}
 	a.sleep = func(time.Duration) {}
 	answers := append([]string(nil), h.hidden...)
 	a.readHidden = func(string) (string, error) {
