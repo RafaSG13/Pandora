@@ -29,6 +29,7 @@ One row per command, in `pandora help` order. Flags may come before or after the
 | `rm` | `-y`/`--yes` | `TITLE` |
 | `run` | `-s`/`--secret`, `--env-file` | `… -- CMD [ARGS...]` |
 | `inject` | `-i`/`--input`, `-o`/`--output`, `--force` | none |
+| `askpass` | none | `[PROMPT]` |
 | `env` | `-s`/`--secret`, `--force` | none |
 | `export` | `--values`, `-o`/`--output`, `--force`, `--to`, `-s`/`--secret` | none |
 | `import` | `--format`, `--values`, `--overwrite`, `--dry-run`, `-c`/`--category` | `FILE` (`-` = stdin) |
@@ -64,6 +65,7 @@ Data goes to stdout, messages to stderr. These stdout formats are frozen:
 - `id`: the share key on one line (the fingerprint goes to stderr).
 - `config path`: one line. `config get KEY`: the value. `config get`: `key = value` lines in the order of the settings.
 - `version`: begins with `pandora <version>`.
+- `askpass`: the answer and a newline, nothing else; every question goes to the terminal. Run as `pandora-askpass` (a link or copy of the binary), Pandora behaves as `pandora askpass -- ARGS...`.
 
 `run` and `env` derive a variable name from a title as follows: ASCII letters are upper-cased, digits are kept, every other character becomes `_`.
 
@@ -76,7 +78,7 @@ Every `--json` output is an indented array, `[]` when empty, and every key is al
 | `list` | `{title, category, username, created, expires, tags}`: `tags` is an array; dates are `YYYY-MM-DD` or `""`. |
 | `expiring` | `{title, category, expires, days, status}`: `status` is `expired` or `expiring`. |
 | `history` | `{version, replaced}` |
-| `log` | `{time, action, title}`: `time` is RFC 3339 UTC; `title` is `""` for actions on the whole vault. `action` is an open set, currently `add`, `edit`, `rm`, `get`, `copy`, `reveal`, `restore`, `run`, `env`, `inject`, `export`, `import`, `merge`. |
+| `log` | `{time, action, title}`: `time` is RFC 3339 UTC; `title` is `""` for actions on the whole vault. `action` is an open set, currently `add`, `edit`, `rm`, `get`, `copy`, `reveal`, `restore`, `run`, `env`, `inject`, `askpass`, `export`, `import`, `merge`. |
 | `peer list` | `{name, fingerprint}` |
 
 ### Persisted and exchange formats

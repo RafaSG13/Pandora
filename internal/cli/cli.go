@@ -64,14 +64,14 @@ type app struct {
 	isTTY func() bool
 	// isOutTTY reports whether stdout is an interactive terminal.
 	isOutTTY func() bool
-	// copySecret puts a value on the system clipboard (concealed where the OS allows).
-	copySecret func(string) error
+	// copySecret puts a value on the system clipboard (concealed where the OS allows) and reports how.
+	copySecret func(string) (secretclip.Exposure, error)
 	// clearLater schedules a detached helper that clears the clipboard after a delay if it still holds the value.
 	clearLater func(value string, after time.Duration) error
 	// clearIfHolds empties the clipboard when it still holds the value with this SHA-256.
 	clearIfHolds func([sha256.Size]byte) (bool, error)
-	// onX11 reports an X11 session, where the clipboard cannot be concealed.
-	onX11 func() bool
+	// openTTY opens the controlling terminal (askpass talks to it while stdin and stdout belong to the calling program).
+	openTTY func() (in io.Reader, out io.Writer, closeFn func() error, err error)
 	// sleep waits; tests replace it.
 	sleep func(time.Duration)
 	// readHidden prompts on stderr and reads a line from the terminal without echo.
@@ -139,7 +139,7 @@ func newApp(stdin io.Reader, stdout, stderr io.Writer) *app {
 	a.copySecret = secretclip.Write
 	a.clearLater = secretclip.ClearLater
 	a.clearIfHolds = secretclip.ClearIfHolds
-	a.onX11 = secretclip.OnX11
+	a.openTTY = openTerminal
 	a.sleep = time.Sleep
 	a.readHidden = func(prompt string) (string, error) {
 		f, ok := a.in.(*os.File)

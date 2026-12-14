@@ -8,8 +8,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
-	"github.com/atotto/clipboard"
 )
 
 // ClearCommand is the hidden CLI command that waits and then clears the
@@ -40,7 +38,7 @@ func ClearIfHoldsUsing(read func() (string, error), write func(string) error, wa
 
 // ClearIfHolds is ClearIfHoldsUsing on the system clipboard.
 func ClearIfHolds(want [sha256.Size]byte) (bool, error) {
-	return ClearIfHoldsUsing(clipboard.ReadAll, clipboard.WriteAll, want)
+	return ClearIfHoldsUsing(ReadPlain, WritePlain, want)
 }
 
 // ClearLater starts a detached copy of this executable that, after the given

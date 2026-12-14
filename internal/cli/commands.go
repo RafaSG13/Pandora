@@ -126,11 +126,12 @@ func (a *app) cmdGet(args []string) error {
 		a.audit("get", pos[0])
 	}
 	if *cp {
-		if err := a.copySecret(value); err != nil {
+		exp, err := a.copySecret(value)
+		if err != nil {
 			return fmt.Errorf("copy to clipboard: %w", err)
 		}
-		if a.onX11() {
-			fmt.Fprintln(a.err, "pandora: warning: X11 cannot conceal clipboard entries and any local program can read the clipboard; clipboard managers record it. Prefer 'pandora run' or 'get' into a pipe")
+		if w := exp.Warning(); w != "" {
+			fmt.Fprintf(a.err, "pandora: warning: %s\n", w)
 		}
 		ttl := a.loadConfig().ClipboardTTL
 		if err := a.clearLater(value, ttl); err != nil {

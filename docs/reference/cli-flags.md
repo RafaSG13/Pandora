@@ -25,6 +25,7 @@ Commands:
   run         Run a command with secrets injected as environment variables
   env         Print secrets as KEY=value dotenv lines
   inject      Replace pandora://TITLE references in a template by the secret values
+  askpass     Answer a password prompt for sudo -A, ssh or git (SUDO_ASKPASS, SSH_ASKPASS, GIT_ASKPASS via pandora-askpass)
   export      Export metadata, or encrypted metadata and values
   import      Import a Pandora export, a dotenv file or another password manager's export
   merge       Merge sync conflict copies or other vault files into the vault
@@ -216,6 +217,12 @@ Usage: pandora inject [-i TEMPLATE] [-o FILE] [--force]
     	write to FILE (mode 0600) instead of stdout
   -output string
     	same as -o
+```
+
+## `pandora askpass`
+
+```text
+Usage: pandora askpass [--] [PROMPT]
 ```
 
 ## `pandora export`

@@ -26,7 +26,7 @@ Pandora is designed to **reduce accidental exposure**, not to defend against a c
 - Requires a master password to see anything, and keeps every value in one encrypted vault file.
 - Masks values on screen until revealed.
 - Clears the clipboard 15 seconds after copying, but only if the clipboard still holds what Pandora copied. It compares a SHA-256 and keeps no plaintext, so something you copied in the meantime is left alone. A detached helper process does the clearing, so it still happens if you quit the interface, and for `pandora get --copy`. The helper receives only the hash, over a pipe, and none of the `PANDORA_*` variables.
-- Marks copied values as concealed: `org.nspasteboard.ConcealedType` on macOS, and excluded from clipboard history (`Win+V`) and cloud clipboard sync on Windows.
+- Marks copied values as concealed: `org.nspasteboard.ConcealedType` on macOS, and excluded from clipboard history (`Win+V`) and cloud clipboard sync on Windows, and `wl-copy --sensitive` on Wayland. X11 and WSL cannot conceal; Pandora says so when it copies there (see [Hardening](hardening.md)).
 - Never logs, prints or transmits values and never opens network connections.
 - Writes the vault atomically (the new file and its directory are fsynced before and after the rename) with owner-only permissions (`0600` file, `0700` directory on macOS and Linux; Windows relies on the user profile's ACLs).
 - Encrypts names, categories, notes, dates and values under a key only your master password unlocks, pads each record to 256-byte blocks, and detects deleted, added or rolled-back records.
@@ -53,6 +53,7 @@ Pandora 0.7 and earlier kept the values in the OS keyring. It added little: the 
 - **Lose the master password, lose the vault.** Nothing can recover it. `pandora export --values` makes an encrypted backup under a separate passphrase.
 - **`PANDORA_MASTER_PASSWORD` is a trade-off.** It lets scripts and shell completion work without a terminal, but environment variables can be visible to other processes of your user. Without it, completion offers no titles or categories because they are encrypted.
 - **`pandora export` without `--values` is plain text.** It writes names, categories, notes and dates, unencrypted, to the file you choose. Never put a secret in the notes.
+- **`pandora-askpass` trusts nothing it is told.** The prompt text comes from the calling program and is shown with control characters made visible, but it is not authenticated: anything that runs as your user can start `pandora-askpass` with a fake prompt, and you are still asked for the master password and for which secret to hand over. That is the "malware running as your user" row above, not a new exposure. See [Filling password prompts](../guides/askpass.md).
 - **The audit log is a record for you, not a defence.** Someone who can run Pandora as you can switch it off.
 
 ## Known limitations

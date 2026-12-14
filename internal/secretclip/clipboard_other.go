@@ -3,41 +3,32 @@
 package secretclip
 
 import (
-	"context"
 	"os"
-	"os/exec"
-	"strings"
-	"time"
 
 	"github.com/atotto/clipboard"
 )
 
-// platformWrite copies s. On Wayland it uses `wl-copy --sensitive`, which sets
-// the x-kde-passwordManagerHint marker so clipboard history skips the entry;
-// X11 has no such marker and gets a plain write.
-func platformWrite(s string) error { return writeSecret(os.Getenv("WAYLAND_DISPLAY"), "wl-copy", s) }
+func platformWrite(s string) (Exposure, error) { return currentClip().writeSecret(s) }
+func platformReadPlain() (string, error)       { return currentClip().readPlain() }
+func platformWritePlain(s string) error        { return currentClip().writePlain(s) }
 
-// writeSecret is platformWrite with the Wayland display and the wl-copy
-// binary injected. Copying never stops working: when wl-copy is missing or
-// too old to know --sensitive, it falls back to the plain write.
-func writeSecret(wayland, bin, s string) error {
-	if wayland != "" && writeSensitive(bin, s) == nil {
-		return nil
+// currentClip is the clipboard of the running session.
+func currentClip() clip {
+	return clip{
+		session:    detectSession(os.Getenv, osRelease()),
+		wlCopy:     "wl-copy",
+		clipExe:    "clip.exe",
+		powershell: "powershell.exe",
+		plainWrite: clipboard.WriteAll,
+		plainRead:  clipboard.ReadAll,
 	}
-	return clipboard.WriteAll(s)
 }
 
-// writeSensitive runs `bin --sensitive` with s on stdin. Stdout and stderr stay
-// nil: wl-copy forks a background server that keeps serving the selection, and
-// a pipe would make Run wait for it.
-func writeSensitive(bin, s string) error {
-	path, err := exec.LookPath(bin)
+// osRelease is the kernel release, which names Microsoft on WSL; "" when unreadable.
+func osRelease() string {
+	b, err := os.ReadFile("/proc/sys/kernel/osrelease")
 	if err != nil {
-		return err
+		return ""
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, path, "--sensitive")
-	cmd.Stdin = strings.NewReader(s)
-	return cmd.Run()
+	return string(b)
 }

@@ -46,7 +46,8 @@ Pandora keeps everything in its own encrypted vault file and needs no system sec
 | -------- | ------------------------------------------- |
 | macOS    | `pbcopy` / `pbpaste` (built in)             |
 | Windows  | built in                                    |
-| Linux    | `xclip`, `xsel` or `wl-clipboard`           |
+| Linux    | `wl-clipboard` (Wayland; needed to conceal), `xclip` or `xsel` (X11) |
+| WSL      | `clip.exe` and `powershell.exe` (built in)  |
 
 ## Upgrading from 0.7
 

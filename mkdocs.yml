@@ -72,6 +72,7 @@ nav:
       - Scripting and CI: guides/scripting-and-ci.md
       - Backup and recovery: guides/backup-and-recovery.md
       - Importing from other tools: guides/importing.md
+      - Filling password prompts: guides/askpass.md
       - History and audit log: guides/history-and-audit.md
       - Syncing between machines: guides/sync.md
   - Reference:

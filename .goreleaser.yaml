@@ -52,6 +52,9 @@ brews:
     description: Keyboard-driven terminal vault for secrets, kept in one encrypted file
     license: MIT
     skip_upload: '{{ if .Env.HOMEBREW_TAP_TOKEN }}false{{ else }}true{{ end }}'
+    install: |
+      bin.install "pandora"
+      bin.install_symlink "pandora" => "pandora-askpass"
     test: |
       assert_match "pandora", shell_output("#{bin}/pandora --version")
 

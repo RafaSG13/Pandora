@@ -24,9 +24,12 @@ type glyphSet struct {
 }
 
 // detectASCII reports whether the environment asks for ASCII output:
-// PANDORA_ASCII=1, or a locale that is set but not UTF-8.
+// PANDORA_ASCII=1, TERM=linux or TERM=dumb, or a locale that is set but not UTF-8.
 func detectASCII(getenv func(string) string) bool {
 	if getenv("PANDORA_ASCII") == "1" {
+		return true
+	}
+	if t := getenv("TERM"); t == "linux" || t == "dumb" { // the Linux console font lacks most glyphs
 		return true
 	}
 	for _, name := range []string{"LC_ALL", "LC_CTYPE", "LANG"} {

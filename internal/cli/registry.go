@@ -185,6 +185,7 @@ func commands() []command {
 			},
 			run: (*app).cmdInject,
 		},
+		{name: "askpass", summary: "Answer a password prompt for sudo -A, ssh or git (SUDO_ASKPASS, SSH_ASKPASS, GIT_ASKPASS via pandora-askpass)", args: argSpec{kind: argText}, run: (*app).cmdAskpass},
 		{
 			name: "export", summary: "Export metadata, or encrypted metadata and values",
 			flags: []flagSpec{

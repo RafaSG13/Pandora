@@ -11,6 +11,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
+	"github.com/RafaSG13/Pandora/internal/secretclip"
 	"github.com/RafaSG13/Pandora/internal/store"
 )
 
@@ -59,14 +60,12 @@ func newModelFor(t *testing.T, createVault bool, w, h int) tea.Model {
 	clipboardLog = nil
 	origWrite, origSecret, origRead, origSchedule := writeClipboard, writeSecretClipboard, readClipboard, scheduleClipboardClear
 	clearScheduled = nil
-	origX11 := onX11
-	onX11 = func() bool { return false }
 	scheduleClipboardClear = func(value string, after time.Duration) error {
 		clearScheduled = append(clearScheduled, scheduledClear{value, after})
 		return nil
 	}
 	writeClipboard = func(s string) error { clipboardLog = append(clipboardLog, s); return nil }
-	writeSecretClipboard = writeClipboard
+	writeSecretClipboard = func(s string) (secretclip.Exposure, error) { return secretclip.Concealed, writeClipboard(s) }
 	// The stub clipboard holds whatever was written last, like a real one.
 	readClipboard = func() (string, error) {
 		if len(clipboardLog) == 0 {
@@ -76,7 +75,6 @@ func newModelFor(t *testing.T, createVault bool, w, h int) tea.Model {
 	}
 	t.Cleanup(func() {
 		writeClipboard, writeSecretClipboard, readClipboard, scheduleClipboardClear = origWrite, origSecret, origRead, origSchedule
-		onX11 = origX11
 	})
 
 	// Keep the developer's NO_COLOR / TERM out of the tests; New applies them.

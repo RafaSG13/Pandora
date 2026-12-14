@@ -43,12 +43,15 @@ var concealFormats = []string{
 // platformWrite sets the value as CF_UNICODETEXT plus concealFormats,
 // falling back to a plain write if the text could not be set so copying
 // never stops working.
-func platformWrite(s string) error {
+func platformWrite(s string) (Exposure, error) {
 	if err := writeConcealed(s); err != nil {
-		return clipboard.WriteAll(s)
+		return PlainOther, clipboard.WriteAll(s)
 	}
-	return nil
+	return Concealed, nil
 }
+
+func platformReadPlain() (string, error) { return clipboard.ReadAll() }
+func platformWritePlain(s string) error  { return clipboard.WriteAll(s) }
 
 func writeConcealed(s string) error {
 	text, err := windows.UTF16FromString(s)
