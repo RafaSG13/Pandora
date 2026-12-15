@@ -1,0 +1,38 @@
+.TH PANDORA-IMPORT 1 "" "Pandora" "Pandora manual"
+.SH NAME
+pandora\-import \- Import a Pandora export, a dotenv file or another password manager's export
+.SH SYNOPSIS
+\fBpandora\fR \fBimport\fR [\fIOPTIONS\fR] [\fIFILE\fR]
+.SH DESCRIPTION
+Import a Pandora export, a dotenv file or another password manager's export.
+.SH OPTIONS
+.TP
+\fB\-\-format\fR \fIpandora|dotenv|bitwarden\-json|1password\-csv|1password\-1pux|chrome\-csv|keepass\-xml\fR
+format of FILE (default pandora)
+.TP
+\fB\-\-values\fR
+restore the values in an encrypted Pandora export or a share made with \-\-to
+.TP
+\fB\-\-overwrite\fR
+replace secrets that already exist
+.TP
+\fB\-\-dry\-run\fR
+list what would change and write nothing
+.TP
+\fB\-c\fR \fICATEGORY\fR, \fB\-\-category\fR \fICATEGORY\fR
+with \-\-format dotenv: category for every imported secret
+.SH EXIT STATUS
+.TP
+.B 0
+Success.
+.TP
+.B 1
+Runtime error, including a refused or cancelled confirmation.
+.TP
+.B 2
+Usage error.
+.TP
+.B 3
+Only from \fBpandora expiring\fR: something is expired or expiring.
+.SH SEE ALSO
+\fBpandora\fR(1)

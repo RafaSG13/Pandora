@@ -83,6 +83,9 @@ command inject
 command askpass
  args=text
 
+command man
+ args=text
+
 command export
  args=none
   flag --values none

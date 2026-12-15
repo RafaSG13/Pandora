@@ -1,0 +1,22 @@
+.TH PANDORA-CONFIG 1 "" "Pandora" "Pandora manual"
+.SH NAME
+pandora\-config \- Show the config file path or the effective settings
+.SH SYNOPSIS
+\fBpandora\fR \fBconfig\fR [\fIpath|get\fR]
+.SH DESCRIPTION
+Show the config file path or the effective settings.
+.SH EXIT STATUS
+.TP
+.B 0
+Success.
+.TP
+.B 1
+Runtime error, including a refused or cancelled confirmation.
+.TP
+.B 2
+Usage error.
+.TP
+.B 3
+Only from \fBpandora expiring\fR: something is expired or expiring.
+.SH SEE ALSO
+\fBpandora\fR(1)

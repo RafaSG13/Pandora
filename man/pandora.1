@@ -1,0 +1,140 @@
+.TH PANDORA 1 "" "Pandora" "Pandora manual"
+.SH NAME
+pandora \- terminal vault for secrets, kept in one encrypted file
+.SH SYNOPSIS
+\fBpandora\fR [\fB\-\-vault\fR \fIFILE|PROFILE\fR]
+.br
+\fBpandora\fR [\fB\-\-vault\fR \fIFILE|PROFILE\fR] \fICOMMAND\fR [\fIOPTIONS\fR] [\fIARGS\fR]
+.SH DESCRIPTION
+Pandora keeps secrets in one vault file, encrypted with a master password. Without a command it opens the interactive interface; with a command it runs non\-interactively, which suits scripts and CI. Data goes to standard output; messages and errors go to standard error.
+.PP
+\fB\-\-vault\fR picks the vault for this run: a profile name from \fIconfig.json\fR or a vault file. It beats \fBPANDORA_VAULT\fR and the \fIvault_path\fR setting.
+.SH COMMANDS
+.TP
+\fBpandora\-list\fR(1)
+List secrets (metadata only).
+.TP
+\fBpandora\-expiring\fR(1)
+List expired and expiring secrets (exit 3 if any).
+.TP
+\fBpandora\-get\fR(1)
+Print a secret's value.
+.TP
+\fBpandora\-history\fR(1)
+List the previous values of a secret (dates only, never values).
+.TP
+\fBpandora\-restore\fR(1)
+Make a previous value of a secret current again.
+.TP
+\fBpandora\-log\fR(1)
+Show the audit log (needs audit_log in config.json).
+.TP
+\fBpandora\-add\fR(1)
+Add a secret (value from stdin or a hidden prompt).
+.TP
+\fBpandora\-edit\fR(1)
+Change a secret's fields or value (history and dates kept); without flags, in $EDITOR.
+.TP
+\fBpandora\-tag\fR(1)
+Add or remove tags of a secret (tag add|rm TITLE TAG...).
+.TP
+\fBpandora\-profile\fR(1)
+List the vault profiles of config.json (use one with \-\-vault NAME).
+.TP
+\fBpandora\-rm\fR(1)
+Delete a secret.
+.TP
+\fBpandora\-run\fR(1)
+Run a command with secrets injected as environment variables.
+.TP
+\fBpandora\-env\fR(1)
+Print secrets as KEY=value dotenv lines.
+.TP
+\fBpandora\-inject\fR(1)
+Replace pandora://TITLE references in a template by the secret values.
+.TP
+\fBpandora\-askpass\fR(1)
+Answer a password prompt for sudo \-A, ssh or git (SUDO_ASKPASS, SSH_ASKPASS, GIT_ASKPASS via pandora\-askpass).
+.TP
+\fBpandora\-man\fR(1)
+Print a manual page (pandora man [COMMAND] | man \-l \-).
+.TP
+\fBpandora\-export\fR(1)
+Export metadata, or encrypted metadata and values.
+.TP
+\fBpandora\-import\fR(1)
+Import a Pandora export, a dotenv file or another password manager's export.
+.TP
+\fBpandora\-merge\fR(1)
+Merge sync conflict copies or other vault files into the vault.
+.TP
+\fBpandora\-id\fR(1)
+Print this vault's share key (give it to the machines that send you secrets).
+.TP
+\fBpandora\-peer\fR(1)
+Manage the vaults trusted to share secrets with this one (add, list, rm).
+.TP
+\fBpandora\-backup\fR(1)
+Copy the encrypted vault to a timestamped backup.
+.TP
+\fBpandora\-doctor\fR(1)
+Check vault.json and its backups.
+.TP
+\fBpandora\-passwd\fR(1)
+Change the master password (\-\-rotate\-key also replaces the data key).
+.TP
+\fBpandora\-gen\fR(1)
+Generate random secrets (printed to stdout, not stored).
+.TP
+\fBpandora\-config\fR(1)
+Show the config file path or the effective settings.
+.TP
+\fBpandora\-version\fR(1)
+Print version information (also \-\-version).
+.TP
+\fBpandora\-completion\fR(1)
+Print a shell completion script (bash, zsh, fish, powershell).
+.TP
+\fBpandora\-help\fR(1)
+Show this help.
+.SH EXIT STATUS
+.TP
+.B 0
+Success.
+.TP
+.B 1
+Runtime error, including a refused or cancelled confirmation.
+.TP
+.B 2
+Usage error.
+.TP
+.B 3
+Only from \fBpandora expiring\fR: something is expired or expiring.
+.SH ENVIRONMENT
+.TP
+.B PANDORA_MASTER_PASSWORD
+Master password for commands run without a terminal. Other processes of your user may be able to read it.
+.TP
+.B PANDORA_PASSPHRASE
+Passphrase for age exports and imports run without a terminal.
+.TP
+.B PANDORA_VAULT
+Vault file to use (same as the \fIvault_path\fR setting).
+.TP
+.B PANDORA_LOCK_MINUTES
+Idle lock of the interface in minutes; 0 disables it.
+.TP
+.B PANDORA_ASCII
+Set to 1 to draw the interface with ASCII characters.
+.TP
+.B NO_COLOR
+Disables colour.
+.SH FILES
+.TP
+.I vault.json
+The encrypted vault, in the \fIpandora\fR folder of the user configuration directory unless \fIvault_path\fR says otherwise.
+.TP
+.I config.json
+Settings, in the same folder. See \fBpandora config path\fR.
+.SH SEE ALSO
+https://rafasg13.github.io/Pandora/

@@ -1,0 +1,26 @@
+.TH PANDORA-BACKUP 1 "" "Pandora" "Pandora manual"
+.SH NAME
+pandora\-backup \- Copy the encrypted vault to a timestamped backup
+.SH SYNOPSIS
+\fBpandora\fR \fBbackup\fR [\fIOPTIONS\fR]
+.SH DESCRIPTION
+Copy the encrypted vault to a timestamped backup.
+.SH OPTIONS
+.TP
+\fB\-o\fR \fIFILE\fR, \fB\-\-output\fR \fIFILE\fR
+write to DIR instead of the backups folder (no rotation there)
+.SH EXIT STATUS
+.TP
+.B 0
+Success.
+.TP
+.B 1
+Runtime error, including a refused or cancelled confirmation.
+.TP
+.B 2
+Usage error.
+.TP
+.B 3
+Only from \fBpandora expiring\fR: something is expired or expiring.
+.SH SEE ALSO
+\fBpandora\fR(1)

@@ -1,0 +1,29 @@
+.TH PANDORA-PEER 1 "" "Pandora" "Pandora manual"
+.SH NAME
+pandora\-peer \- Manage the vaults trusted to share secrets with this one (add, list, rm)
+.SH SYNOPSIS
+\fBpandora\fR \fBpeer\fR [\fIOPTIONS\fR] [\fIadd|list|rm\fR]
+.SH DESCRIPTION
+Manage the vaults trusted to share secrets with this one (add, list, rm).
+.SH OPTIONS
+.TP
+\fB\-y\fR, \fB\-\-yes\fR
+with add or rm, do not ask
+.TP
+\fB\-\-json\fR
+with list, print JSON
+.SH EXIT STATUS
+.TP
+.B 0
+Success.
+.TP
+.B 1
+Runtime error, including a refused or cancelled confirmation.
+.TP
+.B 2
+Usage error.
+.TP
+.B 3
+Only from \fBpandora expiring\fR: something is expired or expiring.
+.SH SEE ALSO
+\fBpandora\fR(1)

@@ -8,12 +8,16 @@ import (
 	"bytes"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/RafaSG13/Pandora/internal/cli"
 )
 
 const output = "docs/reference/cli-flags.md"
+
+// manDir holds the generated manual pages, shipped in the release archives.
+const manDir = "man"
 
 // run executes one pandora invocation and returns what it printed.
 func run(args ...string) string {
@@ -57,6 +61,16 @@ func render() string {
 }
 
 func main() {
+	if err := os.MkdirAll(manDir, 0o755); err != nil {
+		fmt.Fprintf(os.Stderr, "docsgen: %v\n", err)
+		os.Exit(1)
+	}
+	for name, page := range cli.ManPages() {
+		if err := os.WriteFile(filepath.Join(manDir, name), []byte(page), 0o644); err != nil {
+			fmt.Fprintf(os.Stderr, "docsgen: %v\n", err)
+			os.Exit(1)
+		}
+	}
 	if err := os.WriteFile(output, []byte(render()), 0o644); err != nil {
 		fmt.Fprintf(os.Stderr, "docsgen: %v\n", err)
 		os.Exit(1)

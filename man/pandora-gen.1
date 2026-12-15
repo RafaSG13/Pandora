@@ -1,0 +1,32 @@
+.TH PANDORA-GEN 1 "" "Pandora" "Pandora manual"
+.SH NAME
+pandora\-gen \- Generate random secrets (printed to stdout, not stored)
+.SH SYNOPSIS
+\fBpandora\fR \fBgen\fR [\fIOPTIONS\fR]
+.SH DESCRIPTION
+Generate random secrets (printed to stdout, not stored).
+.SH OPTIONS
+.TP
+\fB\-\-length\fR \fILENGTH\fR
+length, 8 to 128 (default 24, or gen_length from the config file)
+.TP
+\fB\-\-charset\fR \fIalnum|symbols|hex\fR
+alphabet (default alnum, or gen_charset from the config file)
+.TP
+\fB\-\-count\fR \fICOUNT\fR
+how many, 1 to 100 (default 1)
+.SH EXIT STATUS
+.TP
+.B 0
+Success.
+.TP
+.B 1
+Runtime error, including a refused or cancelled confirmation.
+.TP
+.B 2
+Usage error.
+.TP
+.B 3
+Only from \fBpandora expiring\fR: something is expired or expiring.
+.SH SEE ALSO
+\fBpandora\fR(1)

@@ -1,0 +1,26 @@
+.TH PANDORA-HISTORY 1 "" "Pandora" "Pandora manual"
+.SH NAME
+pandora\-history \- List the previous values of a secret (dates only, never values)
+.SH SYNOPSIS
+\fBpandora\fR \fBhistory\fR [\fIOPTIONS\fR] [\fITITLE\fR]
+.SH DESCRIPTION
+List the previous values of a secret (dates only, never values).
+.SH OPTIONS
+.TP
+\fB\-\-json\fR
+print JSON instead of a table
+.SH EXIT STATUS
+.TP
+.B 0
+Success.
+.TP
+.B 1
+Runtime error, including a refused or cancelled confirmation.
+.TP
+.B 2
+Usage error.
+.TP
+.B 3
+Only from \fBpandora expiring\fR: something is expired or expiring.
+.SH SEE ALSO
+\fBpandora\fR(1)

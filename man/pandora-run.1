@@ -1,0 +1,29 @@
+.TH PANDORA-RUN 1 "" "Pandora" "Pandora manual"
+.SH NAME
+pandora\-run \- Run a command with secrets injected as environment variables
+.SH SYNOPSIS
+\fBpandora\fR \fBrun\fR [\fIOPTIONS\fR] \fB\-\-\fR \fICOMMAND\fR [\fIARGS\fR...]
+.SH DESCRIPTION
+Run a command with secrets injected as environment variables.
+.SH OPTIONS
+.TP
+\fB\-s\fR \fITITLE\fR, \fB\-\-secret\fR \fITITLE\fR
+secret to inject, TITLE or TITLE=ENV_NAME May be repeated.
+.TP
+\fB\-\-env\-file\fR \fIFILE\fR
+dotenv file whose values may hold pandora://TITLE references May be repeated.
+.SH EXIT STATUS
+.TP
+.B 0
+Success.
+.TP
+.B 1
+Runtime error, including a refused or cancelled confirmation.
+.TP
+.B 2
+Usage error.
+.TP
+.B 3
+Only from \fBpandora expiring\fR: something is expired or expiring.
+.SH SEE ALSO
+\fBpandora\fR(1)

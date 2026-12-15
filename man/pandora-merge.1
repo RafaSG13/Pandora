@@ -1,0 +1,29 @@
+.TH PANDORA-MERGE 1 "" "Pandora" "Pandora manual"
+.SH NAME
+pandora\-merge \- Merge sync conflict copies or other vault files into the vault
+.SH SYNOPSIS
+\fBpandora\fR \fBmerge\fR [\fIOPTIONS\fR] [\fIFILE\fR...]
+.SH DESCRIPTION
+Merge sync conflict copies or other vault files into the vault.
+.SH OPTIONS
+.TP
+\fB\-\-base\fR \fIFILE\fR
+common ancestor file (default: the last synced vault; none with \-\-into)
+.TP
+\fB\-\-into\fR \fIFILE\fR
+vault file to merge into and rewrite (default: the vault)
+.SH EXIT STATUS
+.TP
+.B 0
+Success.
+.TP
+.B 1
+Runtime error, including a refused or cancelled confirmation.
+.TP
+.B 2
+Usage error.
+.TP
+.B 3
+Only from \fBpandora expiring\fR: something is expired or expiring.
+.SH SEE ALSO
+\fBpandora\fR(1)

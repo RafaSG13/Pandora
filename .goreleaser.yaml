@@ -30,6 +30,9 @@ archives:
       - README.md
       - LICENSE
       - CHANGELOG.md
+      - src: man/*.1
+        dst: man
+        strip_parent: true
 
 checksum:
   name_template: checksums.txt
@@ -55,6 +58,7 @@ brews:
     install: |
       bin.install "pandora"
       bin.install_symlink "pandora" => "pandora-askpass"
+      man1.install Dir["man/*.1"]
     test: |
       assert_match "pandora", shell_output("#{bin}/pandora --version")
 

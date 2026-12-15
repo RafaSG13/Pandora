@@ -1,0 +1,22 @@
+.TH PANDORA-TAG 1 "" "Pandora" "Pandora manual"
+.SH NAME
+pandora\-tag \- Add or remove tags of a secret (tag add|rm TITLE TAG...)
+.SH SYNOPSIS
+\fBpandora\fR \fBtag\fR [\fIadd|rm\fR]
+.SH DESCRIPTION
+Add or remove tags of a secret (tag add|rm TITLE TAG...).
+.SH EXIT STATUS
+.TP
+.B 0
+Success.
+.TP
+.B 1
+Runtime error, including a refused or cancelled confirmation.
+.TP
+.B 2
+Usage error.
+.TP
+.B 3
+Only from \fBpandora expiring\fR: something is expired or expiring.
+.SH SEE ALSO
+\fBpandora\fR(1)

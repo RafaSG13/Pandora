@@ -1,0 +1,32 @@
+.TH PANDORA-DOCTOR 1 "" "Pandora" "Pandora manual"
+.SH NAME
+pandora\-doctor \- Check vault.json and its backups
+.SH SYNOPSIS
+\fBpandora\fR \fBdoctor\fR [\fIOPTIONS\fR]
+.SH DESCRIPTION
+Check vault.json and its backups.
+.SH OPTIONS
+.TP
+\fB\-\-fix\fR
+repair: restore a damaged vault.json from its backup
+.TP
+\fB\-\-from\fR \fIFROM\fR
+with \-\-fix, restore this backup from the list instead of vault.json.bak
+.TP
+\fB\-y\fR, \fB\-\-yes\fR
+with \-\-fix, repair without asking
+.SH EXIT STATUS
+.TP
+.B 0
+Success.
+.TP
+.B 1
+Runtime error, including a refused or cancelled confirmation.
+.TP
+.B 2
+Usage error.
+.TP
+.B 3
+Only from \fBpandora expiring\fR: something is expired or expiring.
+.SH SEE ALSO
+\fBpandora\fR(1)

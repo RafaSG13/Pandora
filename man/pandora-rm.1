@@ -1,0 +1,26 @@
+.TH PANDORA-RM 1 "" "Pandora" "Pandora manual"
+.SH NAME
+pandora\-rm \- Delete a secret
+.SH SYNOPSIS
+\fBpandora\fR \fBrm\fR [\fIOPTIONS\fR] [\fITITLE\fR]
+.SH DESCRIPTION
+Delete a secret.
+.SH OPTIONS
+.TP
+\fB\-y\fR, \fB\-\-yes\fR
+delete without asking
+.SH EXIT STATUS
+.TP
+.B 0
+Success.
+.TP
+.B 1
+Runtime error, including a refused or cancelled confirmation.
+.TP
+.B 2
+Usage error.
+.TP
+.B 3
+Only from \fBpandora expiring\fR: something is expired or expiring.
+.SH SEE ALSO
+\fBpandora\fR(1)
