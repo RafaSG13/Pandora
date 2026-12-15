@@ -1,0 +1,44 @@
+.TH PANDORA-EDIT 1 "" "Pandora" "Pandora manual"
+.SH NAME
+pandora\-edit \- Change a secret's fields or value (history and dates kept); without flags, in $EDITOR
+.SH SYNOPSIS
+\fBpandora\fR \fBedit\fR [\fIOPTIONS\fR] [\fITITLE\fR]
+.SH DESCRIPTION
+Change a secret's fields or value (history and dates kept); without flags, in $EDITOR.
+.SH OPTIONS
+.TP
+\fB\-\-title\fR \fITITLE\fR
+new title
+.TP
+\fB\-c\fR \fICATEGORY\fR, \fB\-\-category\fR \fICATEGORY\fR
+category ("" clears it)
+.TP
+\fB\-u\fR \fIUSERNAME\fR, \fB\-\-username\fR \fIUSERNAME\fR
+user name / login ("" clears it)
+.TP
+\fB\-t\fR \fITAG\fR, \fB\-\-tag\fR \fITAG\fR
+replace the tags (repeat or comma\-separate; "" clears them) May be repeated.
+.TP
+\fB\-\-notes\fR \fINOTES\fR
+free\-form notes ("" clears them)
+.TP
+\fB\-\-expires\fR \fIEXPIRES\fR
+expiry date, YYYY\-MM\-DD ("" clears it)
+.TP
+\fB\-\-value\-stdin\fR
+also replace the value: read from stdin, or a hidden prompt on a terminal
+.SH EXIT STATUS
+.TP
+.B 0
+Success.
+.TP
+.B 1
+Runtime error, including a refused or cancelled confirmation.
+.TP
+.B 2
+Usage error.
+.TP
+.B 3
+Only from \fBpandora expiring\fR: something is expired or expiring.
+.SH SEE ALSO
+\fBpandora\fR(1)

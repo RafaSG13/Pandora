@@ -1,0 +1,38 @@
+.TH PANDORA-ADD 1 "" "Pandora" "Pandora manual"
+.SH NAME
+pandora\-add \- Add a secret (value from stdin or a hidden prompt)
+.SH SYNOPSIS
+\fBpandora\fR \fBadd\fR [\fIOPTIONS\fR] [\fIARG\fR]
+.SH DESCRIPTION
+Add a secret (value from stdin or a hidden prompt).
+.SH OPTIONS
+.TP
+\fB\-c\fR \fICATEGORY\fR, \fB\-\-category\fR \fICATEGORY\fR
+category
+.TP
+\fB\-u\fR \fIUSERNAME\fR, \fB\-\-username\fR \fIUSERNAME\fR
+user name / login
+.TP
+\fB\-t\fR \fITAG\fR, \fB\-\-tag\fR \fITAG\fR
+tag (repeat or comma\-separate for several) May be repeated.
+.TP
+\fB\-\-notes\fR \fINOTES\fR
+free\-form notes
+.TP
+\fB\-\-expires\fR \fIEXPIRES\fR
+expiry date, YYYY\-MM\-DD
+.SH EXIT STATUS
+.TP
+.B 0
+Success.
+.TP
+.B 1
+Runtime error, including a refused or cancelled confirmation.
+.TP
+.B 2
+Usage error.
+.TP
+.B 3
+Only from \fBpandora expiring\fR: something is expired or expiring.
+.SH SEE ALSO
+\fBpandora\fR(1)

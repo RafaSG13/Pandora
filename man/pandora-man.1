@@ -1,0 +1,22 @@
+.TH PANDORA-MAN 1 "" "Pandora" "Pandora manual"
+.SH NAME
+pandora\-man \- Print a manual page (pandora man [COMMAND] | man \-l \-)
+.SH SYNOPSIS
+\fBpandora\fR \fBman\fR [\fIARG\fR]
+.SH DESCRIPTION
+Print a manual page (pandora man [COMMAND] | man \-l \-).
+.SH EXIT STATUS
+.TP
+.B 0
+Success.
+.TP
+.B 1
+Runtime error, including a refused or cancelled confirmation.
+.TP
+.B 2
+Usage error.
+.TP
+.B 3
+Only from \fBpandora expiring\fR: something is expired or expiring.
+.SH SEE ALSO
+\fBpandora\fR(1)

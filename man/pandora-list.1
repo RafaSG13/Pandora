@@ -1,0 +1,32 @@
+.TH PANDORA-LIST 1 "" "Pandora" "Pandora manual"
+.SH NAME
+pandora\-list \- List secrets (metadata only)
+.SH SYNOPSIS
+\fBpandora\fR \fBlist\fR [\fIOPTIONS\fR]
+.SH DESCRIPTION
+List secrets (metadata only).
+.SH OPTIONS
+.TP
+\fB\-c\fR \fICATEGORY\fR, \fB\-\-category\fR \fICATEGORY\fR
+only secrets in this category
+.TP
+\fB\-t\fR \fITAG\fR, \fB\-\-tag\fR \fITAG\fR
+only secrets with this tag (repeat or comma\-separate to require several) May be repeated.
+.TP
+\fB\-\-json\fR
+print JSON instead of a table
+.SH EXIT STATUS
+.TP
+.B 0
+Success.
+.TP
+.B 1
+Runtime error, including a refused or cancelled confirmation.
+.TP
+.B 2
+Usage error.
+.TP
+.B 3
+Only from \fBpandora expiring\fR: something is expired or expiring.
+.SH SEE ALSO
+\fBpandora\fR(1)

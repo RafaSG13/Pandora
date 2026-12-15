@@ -30,6 +30,7 @@ One row per command, in `pandora help` order. Flags may come before or after the
 | `run` | `-s`/`--secret`, `--env-file` | `… -- CMD [ARGS...]` |
 | `inject` | `-i`/`--input`, `-o`/`--output`, `--force` | none |
 | `askpass` | none | `[PROMPT]` |
+| `man` | none | `[COMMAND]` |
 | `env` | `-s`/`--secret`, `--force` | none |
 | `export` | `--values`, `-o`/`--output`, `--force`, `--to`, `-s`/`--secret` | none |
 | `import` | `--format`, `--values`, `--overwrite`, `--dry-run`, `-c`/`--category` | `FILE` (`-` = stdin) |
@@ -65,6 +66,7 @@ Data goes to stdout, messages to stderr. These stdout formats are frozen:
 - `id`: the share key on one line (the fingerprint goes to stderr).
 - `config path`: one line. `config get KEY`: the value. `config get`: `key = value` lines in the order of the settings.
 - `version`: begins with `pandora <version>`.
+- `man`: roff source of the manual page of `pandora` or of one command, for `man -l -`.
 - `askpass`: the answer and a newline, nothing else; every question goes to the terminal. Run as `pandora-askpass` (a link or copy of the binary), Pandora behaves as `pandora askpass -- ARGS...`.
 
 `run` and `env` derive a variable name from a title as follows: ASCII letters are upper-cased, digits are kept, every other character becomes `_`.

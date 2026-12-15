@@ -1,0 +1,29 @@
+.TH PANDORA-LOG 1 "" "Pandora" "Pandora manual"
+.SH NAME
+pandora\-log \- Show the audit log (needs audit_log in config.json)
+.SH SYNOPSIS
+\fBpandora\fR \fBlog\fR [\fIOPTIONS\fR]
+.SH DESCRIPTION
+Show the audit log (needs audit_log in config.json).
+.SH OPTIONS
+.TP
+\fB\-\-since\fR \fISINCE\fR
+only entries from this far back (7d, 12h) or from this date (YYYY\-MM\-DD)
+.TP
+\fB\-\-json\fR
+print JSON instead of a table
+.SH EXIT STATUS
+.TP
+.B 0
+Success.
+.TP
+.B 1
+Runtime error, including a refused or cancelled confirmation.
+.TP
+.B 2
+Usage error.
+.TP
+.B 3
+Only from \fBpandora expiring\fR: something is expired or expiring.
+.SH SEE ALSO
+\fBpandora\fR(1)

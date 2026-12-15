@@ -1,0 +1,38 @@
+.TH PANDORA-EXPORT 1 "" "Pandora" "Pandora manual"
+.SH NAME
+pandora\-export \- Export metadata, or encrypted metadata and values
+.SH SYNOPSIS
+\fBpandora\fR \fBexport\fR [\fIOPTIONS\fR]
+.SH DESCRIPTION
+Export metadata, or encrypted metadata and values.
+.SH OPTIONS
+.TP
+\fB\-\-values\fR
+include values, encrypted with a passphrase
+.TP
+\fB\-o\fR \fIFILE\fR, \fB\-\-output\fR \fIFILE\fR
+write to FILE instead of stdout
+.TP
+\fB\-\-force\fR
+overwrite an existing output file
+.TP
+\fB\-\-to\fR \fITO\fR
+encrypt for this trusted peer instead of a passphrase (needs \-\-values) May be repeated.
+.TP
+\fB\-s\fR \fITITLE\fR, \fB\-\-secret\fR \fITITLE\fR
+export only this secret May be repeated.
+.SH EXIT STATUS
+.TP
+.B 0
+Success.
+.TP
+.B 1
+Runtime error, including a refused or cancelled confirmation.
+.TP
+.B 2
+Usage error.
+.TP
+.B 3
+Only from \fBpandora expiring\fR: something is expired or expiring.
+.SH SEE ALSO
+\fBpandora\fR(1)

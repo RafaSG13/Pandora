@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/RafaSG13/Pandora/internal/cli"
 	"github.com/RafaSG13/Pandora/internal/config"
 )
 
@@ -77,6 +78,24 @@ func TestStabilityPageCoversEveryCommandAndFlag(t *testing.T) {
 			if !strings.Contains(row, "`"+token+"`") {
 				t.Errorf("docs/STABILITY.md row for %q does not mention %s", name, token)
 			}
+		}
+	}
+}
+
+func TestCommittedManPagesAreUpToDate(t *testing.T) {
+	pages := cli.ManPages()
+	for name, want := range pages {
+		if got := repoFile(t, manDir+"/"+name); got != want {
+			t.Errorf("%s/%s is stale: run `go run ./scripts/docsgen` and commit the result", manDir, name)
+		}
+	}
+	entries, err := os.ReadDir(filepath.Join("..", "..", manDir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		if _, ok := pages[e.Name()]; !ok {
+			t.Errorf("%s/%s is not generated any more: delete it", manDir, e.Name())
 		}
 	}
 }

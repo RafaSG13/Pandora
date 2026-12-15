@@ -1,0 +1,29 @@
+.TH PANDORA-EXPIRING 1 "" "Pandora" "Pandora manual"
+.SH NAME
+pandora\-expiring \- List expired and expiring secrets (exit 3 if any)
+.SH SYNOPSIS
+\fBpandora\fR \fBexpiring\fR [\fIOPTIONS\fR]
+.SH DESCRIPTION
+List expired and expiring secrets (exit 3 if any).
+.SH OPTIONS
+.TP
+\fB\-\-within\fR \fIWITHIN\fR
+window in days, e.g. 14d (default: expiry_warn_days from the config file)
+.TP
+\fB\-\-json\fR
+print JSON instead of a table
+.SH EXIT STATUS
+.TP
+.B 0
+Success.
+.TP
+.B 1
+Runtime error, including a refused or cancelled confirmation.
+.TP
+.B 2
+Usage error.
+.TP
+.B 3
+Only from \fBpandora expiring\fR: something is expired or expiring.
+.SH SEE ALSO
+\fBpandora\fR(1)

@@ -1,0 +1,32 @@
+.TH PANDORA-GET 1 "" "Pandora" "Pandora manual"
+.SH NAME
+pandora\-get \- Print a secret's value
+.SH SYNOPSIS
+\fBpandora\fR \fBget\fR [\fIOPTIONS\fR] [\fITITLE\fR]
+.SH DESCRIPTION
+Print a secret's value.
+.SH OPTIONS
+.TP
+\fB\-n\fR, \fB\-\-no\-newline\fR
+no trailing newline (for $(...) and pipes)
+.TP
+\fB\-\-copy\fR
+copy to the clipboard instead of printing
+.TP
+\fB\-\-version\fR \fIVERSION\fR
+0 is the current value; \-1 the previous one, \-2 the one before
+.SH EXIT STATUS
+.TP
+.B 0
+Success.
+.TP
+.B 1
+Runtime error, including a refused or cancelled confirmation.
+.TP
+.B 2
+Usage error.
+.TP
+.B 3
+Only from \fBpandora expiring\fR: something is expired or expiring.
+.SH SEE ALSO
+\fBpandora\fR(1)

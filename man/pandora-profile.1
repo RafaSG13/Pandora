@@ -1,0 +1,26 @@
+.TH PANDORA-PROFILE 1 "" "Pandora" "Pandora manual"
+.SH NAME
+pandora\-profile \- List the vault profiles of config.json (use one with \-\-vault NAME)
+.SH SYNOPSIS
+\fBpandora\fR \fBprofile\fR [\fIOPTIONS\fR] [\fIlist\fR]
+.SH DESCRIPTION
+List the vault profiles of config.json (use one with \-\-vault NAME).
+.SH OPTIONS
+.TP
+\fB\-\-json\fR
+print JSON instead of a table
+.SH EXIT STATUS
+.TP
+.B 0
+Success.
+.TP
+.B 1
+Runtime error, including a refused or cancelled confirmation.
+.TP
+.B 2
+Usage error.
+.TP
+.B 3
+Only from \fBpandora expiring\fR: something is expired or expiring.
+.SH SEE ALSO
+\fBpandora\fR(1)

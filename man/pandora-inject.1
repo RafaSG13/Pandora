@@ -1,0 +1,32 @@
+.TH PANDORA-INJECT 1 "" "Pandora" "Pandora manual"
+.SH NAME
+pandora\-inject \- Replace pandora://TITLE references in a template by the secret values
+.SH SYNOPSIS
+\fBpandora\fR \fBinject\fR [\fIOPTIONS\fR]
+.SH DESCRIPTION
+Replace pandora://TITLE references in a template by the secret values.
+.SH OPTIONS
+.TP
+\fB\-i\fR \fIFILE\fR, \fB\-\-input\fR \fIFILE\fR
+template to read (default: stdin)
+.TP
+\fB\-o\fR \fIFILE\fR, \fB\-\-output\fR \fIFILE\fR
+write to FILE (mode 0600) instead of stdout
+.TP
+\fB\-\-force\fR
+overwrite an existing output file, or print to a terminal
+.SH EXIT STATUS
+.TP
+.B 0
+Success.
+.TP
+.B 1
+Runtime error, including a refused or cancelled confirmation.
+.TP
+.B 2
+Usage error.
+.TP
+.B 3
+Only from \fBpandora expiring\fR: something is expired or expiring.
+.SH SEE ALSO
+\fBpandora\fR(1)
