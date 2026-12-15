@@ -55,6 +55,53 @@ markdown_extensions:
           class: mermaid
           format: !!python/name:pymdownx.superfences.fence_code_format
 
+plugins:
+  - search
+  - i18n:
+      docs_structure: suffix
+      fallback_to_default: true
+      reconfigure_material: true
+      reconfigure_search: true
+      languages:
+        - locale: en
+          default: true
+          name: English
+          build: true
+        - locale: es
+          name: Español
+          build: true
+          nav_translations:
+            Home: Inicio
+            Getting started: Primeros pasos
+            Installation: Instalación
+            Quick start: Inicio rápido
+            Concepts: Conceptos
+            How Pandora works: Cómo funciona Pandora
+            Security: Seguridad
+            Threat model: Modelo de amenazas
+            Cryptography: Criptografía
+            Vault format: Formato de la bóveda
+            Sharing between machines: Compartir entre equipos
+            Using Pandora safely: Uso seguro de Pandora
+            Guides: Guías
+            Scripting and CI: Scripts y CI
+            Backup and recovery: Copias de seguridad y recuperación
+            Importing from other tools: Importar desde otras herramientas
+            Filling password prompts: Rellenar peticiones de contraseña
+            History and audit log: Historial y registro de auditoría
+            Syncing between machines: Sincronizar entre equipos
+            Reference: Referencia
+            Command-line guide: Guía de la línea de comandos
+            Command flags: Opciones de los comandos
+            Configuration: Configuración
+            Keybindings: Atajos de teclado
+            Stability promise: Promesa de estabilidad
+            Project: Proyecto
+            Architecture: Arquitectura
+            Changelog: Registro de cambios
+            Contributing: Contribuir
+            Security policy: Política de seguridad
+
 nav:
   - Home: index.md
   - Getting started:
