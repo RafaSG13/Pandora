@@ -31,8 +31,12 @@ dir="$RUNNER_TEMP/pandora-$version"
 mkdir -p "$dir/bin"
 cd "$dir"
 
+# Git Bash on Windows has no shasum; older macOS has no sha256sum.
+sha256=(sha256sum)
+command -v sha256sum > /dev/null || sha256=(shasum -a 256)
+
 gh release download "v$version" --repo "$repo" --pattern "$archive" --pattern checksums.txt --clobber
-grep -F "  $archive" checksums.txt | shasum -a 256 -c -
+grep -F "  $archive" checksums.txt | "${sha256[@]}" -c -
 # The signer and the tag are fixed too, so an archive of another workflow or release is refused.
 gh attestation verify "$archive" --repo "$repo" \
   --signer-workflow "$repo/.github/workflows/release.yml" --source-ref "refs/tags/v$version"
