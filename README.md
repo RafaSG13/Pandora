@@ -83,6 +83,20 @@ Pandora keeps API keys, tokens and passwords out of dotfiles, shell history and 
 brew install RafaSG13/tap/pandora
 ```
 
+**Scoop** (Windows, from 1.2.0):
+
+```powershell
+scoop bucket add pandora https://github.com/RafaSG13/scoop-bucket
+scoop install pandora
+```
+
+**Debian, Ubuntu, Fedora and relatives** (from 1.2.0). Download the `.deb` or `.rpm` for your CPU from the [Releases page](https://github.com/RafaSG13/Pandora/releases) and install the file:
+
+```sh
+sudo apt install ./pandora_<version>_linux_<arch>.deb
+sudo dnf install ./pandora_<version>_linux_<arch>.rpm
+```
+
 **Pre-built binary.** Download the archive for your OS and CPU from the [Releases page](https://github.com/RafaSG13/Pandora/releases), check it against `checksums.txt`, and put `pandora` on your `PATH`:
 
 ```sh
