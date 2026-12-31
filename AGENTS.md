@@ -87,7 +87,7 @@ Env vars: `PANDORA_MASTER_PASSWORD` (CLI, no terminal), `PANDORA_PASSPHRASE` (ag
 ## Runtime/Tooling Preferences
 
 - Go toolchain only (no Bun/Node); Go modules, no vendoring. `golang.org/x/crypto` (argon2, chacha20poly1305), `filippo.io/age` (exports and sharing), Charm libraries (`bubbletea`, `bubbles`, `lipgloss`).
-- Releases are CGO-off cross-builds via GoReleaser. To cut one: rename `## [Unreleased]` in `CHANGELOG.md` to `## [X.Y.Z] - date` (the heading format matters to `scripts/release-notes.sh`), merge, then `git tag vX.Y.Z && git push origin vX.Y.Z`; the workflow publishes archives, checksums, notes and the Homebrew formula. Don't push a tag without being asked.
+- Releases are CGO-off cross-builds via GoReleaser. To cut one: rename `## [Unreleased]` in `CHANGELOG.md` to `## [X.Y.Z] - date` (the heading format matters to `scripts/release-notes.sh`), merge, then `git tag vX.Y.Z && git push origin vX.Y.Z`; the workflow publishes archives, `.deb`/`.rpm` packages, checksums, notes, the Homebrew formula and the Scoop manifest (each in its own repository, as a pull request). Don't push a tag without being asked.
 - Roadmap work (`roadmap/index.html`, local and git-ignored): pick the first `todo` item whose dependencies are `done`, produce a plan, and stop for the item's "Ask the user" questions before coding. Done means the Acceptance list holds, the program was actually run (TUI in a pty, CLI against a temp `HOME`), docs/CHANGELOG are updated and the item's status is flipped in both the Index row and the item's Status line. New items need an Index row (ID, Item, Release, Size, Depends, Status) and an `<h3>` section, or the graph and filters miss them.
 
 ## Testing & QA

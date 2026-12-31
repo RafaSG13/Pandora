@@ -4,6 +4,10 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+### Added
+- `.deb` and `.rpm` packages (amd64 and arm64) on the Releases page, with the manual pages and the `pandora-askpass` link. There is no apt or dnf repository: install the newer package to upgrade.
+- Scoop manifest for Windows: `scoop bucket add pandora https://github.com/RafaSG13/scoop-bucket`, then `scoop install pandora`.
+
 ## [1.1.0] - 2026-12-31
 
 Backups, editing from scripts, secret references in templates, vault profiles, more importers and an askpass helper. The vault format does not change: 1.0.0 still opens a vault written by 1.1.0.

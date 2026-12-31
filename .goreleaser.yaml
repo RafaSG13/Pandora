@@ -34,6 +34,28 @@ archives:
         dst: man
         strip_parent: true
 
+# Linux packages. Attached to the release; there is no apt or dnf repository.
+nfpms:
+  - id: pandora
+    formats: [deb, rpm]
+    maintainer: Rafael Serrano Gamarra <rafasrrg13@gmail.com>
+    homepage: https://github.com/RafaSG13/Pandora
+    description: Keyboard-driven terminal vault for secrets, kept in one encrypted file
+    license: MIT
+    section: utils
+    priority: optional
+    # Only suggested: apt installs recommended packages, and a server needs no clipboard.
+    suggests: [wl-clipboard, xclip]
+    mtime: "{{ .CommitDate }}"
+    contents:
+      - src: /usr/bin/pandora
+        dst: /usr/bin/pandora-askpass
+        type: symlink
+      - src: man/*.1
+        dst: /usr/share/man/man1/
+      - src: LICENSE
+        dst: /usr/share/doc/pandora/copyright
+
 checksum:
   name_template: checksums.txt
   algorithm: sha256
@@ -61,6 +83,22 @@ brews:
       man1.install Dir["man/*.1"]
     test: |
       assert_match "pandora", shell_output("#{bin}/pandora --version")
+
+# Scoop manifest, opened as a pull request on RafaSG13/scoop-bucket. Skipped (nothing is
+# pushed) when SCOOP_BUCKET_TOKEN is empty, like the formula above.
+scoops:
+  - name: pandora
+    repository:
+      owner: RafaSG13
+      name: scoop-bucket
+      token: "{{ .Env.SCOOP_BUCKET_TOKEN }}"
+      branch: "update-pandora-{{ .Version }}"
+      pull_request:
+        enabled: true
+    homepage: https://github.com/RafaSG13/Pandora
+    description: Keyboard-driven terminal vault for secrets, kept in one encrypted file
+    license: MIT
+    skip_upload: '{{ if .Env.SCOOP_BUCKET_TOKEN }}false{{ else }}true{{ end }}'
 
 # Release notes come from CHANGELOG.md (scripts/release-notes.sh), not from commits.
 changelog:

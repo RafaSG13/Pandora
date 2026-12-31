@@ -6,6 +6,22 @@
 brew install RafaSG13/tap/pandora
 ```
 
+**Scoop** (Windows, from 1.2.0):
+
+```powershell
+scoop bucket add pandora https://github.com/RafaSG13/scoop-bucket
+scoop install pandora
+```
+
+**Debian, Ubuntu, Fedora and relatives** (from 1.2.0). Download the `.deb` or `.rpm` for your CPU (`amd64` or `arm64`) from the [Releases page](https://github.com/RafaSG13/Pandora/releases) and install the file:
+
+```sh
+sudo apt install ./pandora_<version>_linux_<arch>.deb   # Debian, Ubuntu
+sudo dnf install ./pandora_<version>_linux_<arch>.rpm   # Fedora, RHEL
+```
+
+The packages include the manual pages and the `pandora-askpass` link. There is no apt or dnf repository, so the system does not update Pandora: install the newer package over the old one. The packages are not signed; check them like the archives below.
+
 **Pre-built binary.** Download the archive for your OS and CPU from the [Releases page](https://github.com/RafaSG13/Pandora/releases), check it against `checksums.txt`, and put `pandora` on your `PATH`:
 
 ```sh
@@ -14,7 +30,7 @@ tar -xzf pandora_<version>_<os>_<arch>.tar.gz
 install -m 0755 pandora /usr/local/bin/pandora
 ```
 
-Every release archive also carries a signed build-provenance attestation, made by the release workflow on GitHub. With the [GitHub CLI](https://cli.github.com) you can check that the archive you downloaded was built from this repository's workflow:
+Every release archive and package also carries a signed build-provenance attestation, made by the release workflow on GitHub. With the [GitHub CLI](https://cli.github.com) you can check that the archive you downloaded was built from this repository's workflow:
 
 ```sh
 gh attestation verify pandora_<version>_<os>_<arch>.tar.gz --repo RafaSG13/Pandora

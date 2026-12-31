@@ -8,9 +8,10 @@ When a program starts the helper, Pandora asks for the master password on your t
 
 `pandora-askpass` is a link or copy of the same binary.
 
-- **Homebrew:** the formula installs the link.
+- **Homebrew, `.deb` and `.rpm`:** the package installs the link.
 - **Linux and macOS:** `ln -s "$(command -v pandora)" ~/.local/bin/pandora-askpass`
-- **Windows:** `copy pandora.exe pandora-askpass.exe`
+- **Windows with Scoop:** `scoop shim add pandora-askpass "$(scoop prefix pandora)\pandora.exe" '--' askpass`
+- **Windows, other installs:** `copy pandora.exe pandora-askpass.exe`
 
 You can also run it by hand: `pandora askpass 'Password: '`.
 
