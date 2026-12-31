@@ -7,6 +7,9 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 ### Added
 - `.deb` and `.rpm` packages (amd64 and arm64) on the Releases page, with the manual pages and the `pandora-askpass` link. There is no apt or dnf repository: install the newer package to upgrade.
 - Scoop manifest for Windows: `scoop bucket add pandora https://github.com/RafaSG13/scoop-bucket`, then `scoop install pandora`.
+- GitHub action `RafaSG13/Pandora/setup-pandora`: installs a release on Linux, macOS and Windows runners after checking its checksum and its build provenance.
+- Container image `ghcr.io/rafasg13/pandora` (amd64 and arm64): only the static binary, run as an unprivileged user, with the vault at `/vault.json`.
+- Guide "Use a vault in CI": a dedicated read-only vault, the password on one step, and what the CI does not mask.
 
 ## [1.1.0] - 2026-12-31
 
