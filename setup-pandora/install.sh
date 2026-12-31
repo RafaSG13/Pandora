@@ -42,7 +42,8 @@ gh attestation verify "$archive" --repo "$repo" \
   --signer-workflow "$repo/.github/workflows/release.yml" --source-ref "refs/tags/v$version"
 
 if [[ "$ext" == zip ]]; then
-  unzip -qo "$archive" pandora.exe -d bin
+  # Windows' own tar reads zip files; Git Bash has no unzip and its tar cannot.
+  "$SYSTEMROOT/System32/tar.exe" -xf "$archive" -C bin pandora.exe
 else
   tar -xzf "$archive" -C bin pandora
 fi
