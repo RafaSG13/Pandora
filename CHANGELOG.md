@@ -4,6 +4,10 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-31
+
+Backups, editing from scripts, secret references in templates, vault profiles, more importers and an askpass helper. The vault format does not change: 1.0.0 still opens a vault written by 1.1.0.
+
 ### Added
 - Spanish documentation site (language switcher, `docs/*.es.md`): home, installation, quick start, how Pandora works, the command-line guide and "Uso seguro de Pandora". Other pages show in English; the security pages, the stability promise and the flag reference stay English as the source of truth.
 - Manual pages: `pandora.1` and one `pandora-COMMAND.1` per command, generated from the command table (`go run ./scripts/docsgen`, `man/`), shipped in the release archives and installed by the Homebrew formula. `pandora man [COMMAND]` prints a page, e.g. `pandora man get | man -l -`.
@@ -28,6 +32,7 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 - `passwd` and `passwd --rotate-key` delete the timestamped backups (they hold the old password) and, with `backups_auto`, make a first one of the new vault.
 - Saving a secret is about twice as fast on small vaults and no longer reads the vault file twice: the backup `vault.json.bak` is a hard link to the previous file instead of a second copy, and `vault.written` is written without an fsync (losing its last line only makes Pandora treat one of its own writes as synced in).
 - `list` with thousands of secrets no longer takes quadratic time (5000 secrets: 49 ms to 20 ms).
+- Dependencies updated, among them `filippo.io/age` 1.4.0 and `golang.org/x/crypto` 0.62.0.
 
 ## [1.0.0] - 2026-12-05
 
