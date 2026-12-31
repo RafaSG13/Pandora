@@ -96,8 +96,8 @@ jobs:
             dist/pandora_*_windows_amd64.zip
           retention-days: 1
 
-  # Install the generated Scoop manifest. The snapshot is not published, so only the
-  # download URL is replaced (by the local zip); Scoop still checks the hash.
+  # Install the generated Scoop manifest from a local bucket. The snapshot is not published,
+  # so only the download URL is replaced (by the local zip); Scoop still checks the hash.
   scoop:
     needs: release-snapshot
     runs-on: windows-latest
@@ -113,8 +113,12 @@ jobs:
           $env:PATH = "$HOME\scoop\shims;$env:PATH"
           $manifest = Get-Content scoop/pandora.json -Raw | ConvertFrom-Json
           $manifest.architecture.'64bit'.url = ([uri](Get-Item pandora_*_windows_amd64.zip).FullName).AbsoluteUri
-          $manifest | ConvertTo-Json -Depth 5 | Set-Content pandora.json
-          scoop install ./pandora.json
+          git init -q bucket
+          $manifest | ConvertTo-Json -Depth 5 | Set-Content bucket/pandora.json
+          git -C bucket add pandora.json
+          git -C bucket -c user.name=ci -c user.email=ci@localhost commit -qm pandora
+          scoop bucket add pandora ([uri](Get-Item bucket).FullName).AbsoluteUri
+          scoop install pandora
           $version = pandora --version
           if ("$version" -notlike "*$($manifest.version)*") { throw "pandora --version: $version" }
           # The askpass helper from docs/guides/askpass.md.
