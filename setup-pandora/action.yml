@@ -1,0 +1,17 @@
+name: Set up Pandora
+description: Install a released Pandora after checking its checksum and its build provenance
+inputs:
+  version:
+    description: Release to install, for example 1.2.0
+    required: true
+  token:
+    description: Token that reads the public release and its attestation
+    default: ${{ github.token }}
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: bash "$GITHUB_ACTION_PATH/install.sh"
+      env:
+        VERSION: ${{ inputs.version }}
+        GH_TOKEN: ${{ inputs.token }}

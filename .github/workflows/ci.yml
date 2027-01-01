@@ -67,10 +67,12 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+      - run: docker buildx create --name goreleaser --use
+      # A snapshot never publishes; --skip=publish would also skip building the image.
       - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
           version: "~> v2"
-          args: release --snapshot --clean --skip=publish
+          args: release --snapshot --clean
         env:
           HOMEBREW_TAP_TOKEN: ""
           SCOOP_BUCKET_TOKEN: ""
@@ -88,6 +90,20 @@ jobs:
             sh -c "apt install -y ./pandora_${version}_linux_amd64.deb && sh check.sh $version"
           docker run --rm -v "$PWD/dist:/dist:ro" -w /dist fedora:latest \
             sh -c "dnf install -y ./pandora_${version}_linux_amd64.rpm && sh check.sh $version"
+      # The image reads a vault mounted read-only, as an unprivileged user and with no network.
+      - name: Run the container image
+        env:
+          PANDORA_MASTER_PASSWORD: fixture correct horse
+        run: |
+          image="ghcr.io/rafasg13/pandora:$(jq -r .version dist/metadata.json)-amd64"
+          test "$(docker inspect -f '{{.Config.User}}' "$image")" = 65532:65532
+          value=$(docker run --rm --network none -e PANDORA_MASTER_PASSWORD \
+            -v "$PWD/internal/store/testdata/vault-v3-defaultkdf.json:/vault.json:ro" \
+            "$image" get -n default-kdf 2> stderr.txt) || { cat stderr.txt; exit 1; }
+          cat stderr.txt
+          test "$value" = synthetic-default-kdf
+          # The home folder must be writable for the image's user.
+          if grep -i 'permission denied' stderr.txt; then exit 1; fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: scoop
@@ -95,6 +111,28 @@ jobs:
             dist/scoop/pandora.json
             dist/pandora_*_windows_amd64.zip
           retention-days: 1
+
+  # The setup-pandora action installs a published release, then a read-only vault is used
+  # the way docs/guides/scripting-and-ci.md describes.
+  setup-pandora:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./setup-pandora
+        with:
+          version: 1.1.0
+      - name: Run a command with a secret
+        shell: bash
+        env:
+          PANDORA_VAULT: ${{ github.workspace }}/internal/store/testdata/vault-v3-defaultkdf.json
+          PANDORA_MASTER_PASSWORD: fixture correct horse
+        run: |
+          chmod a-w "$PANDORA_VAULT"
+          pandora run -s default-kdf=TOKEN -- sh -c 'test "$TOKEN" = synthetic-default-kdf && test -z "${PANDORA_MASTER_PASSWORD:-}"'
+          git diff --exit-code
 
   # Install the generated Scoop manifest from a local bucket. The snapshot is not published,
   # so only the download URL is replaced (by the local zip); Scoop still checks the hash.

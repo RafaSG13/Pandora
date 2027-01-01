@@ -97,6 +97,8 @@ sudo apt install ./pandora_<version>_linux_<arch>.deb
 sudo dnf install ./pandora_<version>_linux_<arch>.rpm
 ```
 
+**GitHub Actions and containers** (from 1.2.0): see [Use a vault in CI](docs/guides/scripting-and-ci.md#use-a-vault-in-ci).
+
 **Pre-built binary.** Download the archive for your OS and CPU from the [Releases page](https://github.com/RafaSG13/Pandora/releases), check it against `checksums.txt`, and put `pandora` on your `PATH`:
 
 ```sh

@@ -56,6 +56,28 @@ nfpms:
       - src: LICENSE
         dst: /usr/share/doc/pandora/copyright
 
+# Container image for amd64 and arm64. Its digest goes to dist/digests.txt, which the
+# release workflow attests like the archives.
+dockers_v2:
+  - id: pandora
+    ids: [pandora]
+    images: [ghcr.io/rafasg13/pandora]
+    tags:
+      - "{{ .Version }}"
+      - "{{ if not .Prerelease }}latest{{ end }}"
+    extra_files: [LICENSE]
+    sbom: false
+    labels:
+      org.opencontainers.image.title: pandora
+      org.opencontainers.image.description: Terminal vault for secrets, kept in one encrypted file
+      org.opencontainers.image.source: https://github.com/RafaSG13/Pandora
+      org.opencontainers.image.version: "{{ .Version }}"
+      org.opencontainers.image.revision: "{{ .FullCommit }}"
+      org.opencontainers.image.licenses: MIT
+
+docker_digest:
+  name_template: digests.txt
+
 checksum:
   name_template: checksums.txt
   algorithm: sha256

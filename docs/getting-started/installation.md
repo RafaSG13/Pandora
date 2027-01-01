@@ -22,6 +22,8 @@ sudo dnf install ./pandora_<version>_linux_<arch>.rpm   # Fedora, RHEL
 
 The packages include the manual pages and the `pandora-askpass` link. There is no apt or dnf repository, so the system does not update Pandora: install the newer package over the old one. The packages are not signed; check them like the archives below.
 
+**GitHub Actions and containers** (from 1.2.0): the `setup-pandora` action and the image `ghcr.io/rafasg13/pandora`, see [Use a vault in CI](../guides/scripting-and-ci.md#use-a-vault-in-ci).
+
 **Pre-built binary.** Download the archive for your OS and CPU from the [Releases page](https://github.com/RafaSG13/Pandora/releases), check it against `checksums.txt`, and put `pandora` on your `PATH`:
 
 ```sh
