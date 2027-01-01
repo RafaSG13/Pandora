@@ -4,6 +4,10 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [1.2.0] - 2027-01-01
+
+More ways to install Pandora: Linux packages, Scoop, a GitHub action and a container image. The program itself is the same as 1.1.0.
+
 ### Added
 - `.deb` and `.rpm` packages (amd64 and arm64) on the Releases page, with the manual pages and the `pandora-askpass` link. There is no apt or dnf repository: install the newer package to upgrade.
 - Scoop manifest for Windows: `scoop bucket add pandora https://github.com/RafaSG13/scoop-bucket`, then `scoop install pandora`.
